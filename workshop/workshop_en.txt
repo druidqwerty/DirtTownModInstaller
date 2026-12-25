@@ -1,0 +1,45 @@
+title=Dirt Town Mod Installer — 1-Click Manager for druidqwerty's Mods (.exe)
+visibility=public
+description=[url=https://boosty.to/lrgpp][img]https://raw.githubusercontent.com/druidqwerty/DirtTownModInstaller/546f5bd9c95763cec7a40e2a69d65faba80bbc9e/docs/banner.png[/img][/url]
+description=Free and open source. The code is written by an AI; the direction, the testing and the time are mine. If the mod made your game better: [url=https://boosty.to/lrgpp]support on Boosty[/url].
+description=
+description=[h1]Dirt Town Mod Installer — Safe 1-Click Manager for druidqwerty's Mods[/h1]
+description=
+description=Tired of manually copying [code]VERSION.dll[/code], [code]WINMM.dll[/code], [code]dxgi.dll[/code], and asset folders after every update?
+description=[b]Dirt Town Mod Installer[/b] is a standalone, single-file native Windows app ([code]DirtTownModInstaller.exe[/code], ~846 KiB, zero .NET/Python dependencies) built exclusively to install, verify, update, and safely roll back [b]druidqwerty[/b]'s Dirt Town mods.
+description=
+description=[h2]What It Manages (Strictly Author's Mods Only)[/h2]
+description=The installer verifies [code]creator == 76561198068633311[/code] and [code]AppID == 5275590[/code] — it [b]never lists, touches, or interferes with any other subscribed Workshop mods[/b]:
+description=[list]
+description=[*][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3862247526]Dirt Town: Mod Economy[/url] ([code]VERSION.dll[/code] + [code]mod_shop_prices.toml[/code]) — preserves your personal [code]mod_shop_prices.local.toml[/code] & backups.
+description=[*][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3862873969]Dirt Town: Character Skins Pack (20 3D Outfits)[/url] ([code]dxgi.dll[/code] + [code]character_skins/[/code]) — preserves [code]character_skins_config.toml[/code].
+description=[*][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3862616563]Dirt Town Radio[/url] ([code]WINMM.dll[/code] + [code]DirtRadio.exe[/code] updated strictly as a pair) — checks .NET 8 & WebView2 runtimes and preserves [code]%LOCALAPPDATA%\DirtTownRadio\*[/code].
+description=[*][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240]Mercedes-Benz G 350 d | Station Wagon 4.5 Pack[/url] — detects automatic Steam Workshop loading, warns about duplicate local copies without ever deleting them, and supports local GitHub install if unsubscribed.
+description=[*]Automatically discovers any future Dirt Town mods published by [b]druidqwerty[/b], and works fully offline via its embedded catalog.
+description=[/list]
+description=
+description=[h2]Key Safety Guarantees[/h2]
+description=[list]
+description=[*][b]Auto-detection + manual fallback:[/b] finds Steam, Workshop ([code]5275590[/code]), Dirt Town ([code]dirttown.exe[/code]), and profile/saves folders automatically.
+description=[*][b]Dual source (Workshop & GitHub):[/b] installs from your local Steam Workshop folder (primary) or downloads verified CI releases from GitHub (alternative).
+description=[*][b]Automatic Save-Guard backups & 1-click Rollback:[/b] backs up affected game files plus optional [code]saves/[/code] & [code]player/[/code] with SHA-256 manifests before every install, update, or uninstall.
+description=[*][b]Stale Workshop cache & foreign DLL protection:[/b] never downgrades newer installed game files to an older Steam cache, never overwrites unrecognized foreign DLLs, and refuses to modify files while [code]dirttown.exe[/code] or [code]DirtRadio.exe[/code] is running.
+description=[*][b]RU / EN GUI + CLI mode:[/b] instant language switch inside the app, plus full CLI automation ([code]--cli --status/--install/--uninstall/--rollback[/code]).
+description=[/list]
+description=
+description=[h2]How to Run[/h2]
+description=[olist]
+description=[*][b]From Steam Workshop (Recommended):[/b] Click [b]Subscribe[/b] here, open [code]...\Steam\steamapps\workshop\content\5275590\3862873015\[/code], and run [b]DirtTownModInstaller.exe[/b].
+description=[*][b]Alternative (GitHub Releases):[/b] Download [code]DirtTownModInstaller.exe[/code] (or the release [code].zip[/code]) directly (remove the leading dot): [code].github.com/druidqwerty/DirtTownModInstaller/releases/latest[/code]
+description=[/olist]
+description=
+description=[h2]Security & Open Source[/h2]
+description=[list]
+description=[*][b]Native C++20 Win32 (zero obfuscation, zero telemetry):[/b] uses only standard Windows DLLs ([code]KERNEL32[/code], [code]USER32[/code], [code]GDI32[/code], [code]COMCTL32[/code], [code]WINHTTP[/code], [code]bcrypt[/code], etc.).
+description=[*][b]Unsigned open-source executable:[/b] Windows SmartScreen or some AV heuristics may prompt on first run because this free community tool has no paid code-signing certificate. Every release is publicly built on GitHub Actions with SLSA Build Provenance & [code]SHA256SUMS.txt[/code].
+description=[*][b]SHA-256 (v1.0.0 CI DirtTownModInstaller.exe):[/b] [code]67525CE00A35F0DC4B98B5C8E33721450223AA7F9A21509D089ECC3AAA47747E[/code]
+description=[*][b]SHA-256 (v1.0.0 CI ZIP):[/b] [code]09049F6E160A4087CFE0322FA12C14ADF866B397E9C27F83B8114BFF693ECC9D[/code]
+description=[*][b]Source code & build provenance (remove the leading dot):[/b] [code].github.com/druidqwerty/DirtTownModInstaller[/code]
+description=[/list]
+description=
+description=© 2026 druidqwerty. MIT License.

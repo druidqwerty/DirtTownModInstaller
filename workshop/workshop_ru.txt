@@ -1,0 +1,45 @@
+title=Установщик модов Dirt Town (druidqwerty) — установка и откат в 1 клик (.exe)
+visibility=public
+description=[url=https://boosty.to/lrgpp][img]https://raw.githubusercontent.com/druidqwerty/DirtTownModInstaller/546f5bd9c95763cec7a40e2a69d65faba80bbc9e/docs/banner.png[/img][/url]
+description=Бесплатно, исходники открыты. Код пишет нейросеть, а с меня — постановка задач, тесты и время. Если мод сделал игру лучше: [url=https://boosty.to/lrgpp]поддержать на Boosty[/url].
+description=
+description=[h1]Dirt Town Mod Installer — безопасный установщик модов druidqwerty[/h1]
+description=
+description=Надоело вручную переносить [code]VERSION.dll[/code], [code]WINMM.dll[/code], [code]dxgi.dll[/code] и папки ассетов после каждого обновления?
+description=[b]Dirt Town Mod Installer[/b] — автономный нативный установщик ([code]DirtTownModInstaller.exe[/code], ~846 КБ, без .NET/Python/WebView2) строго для модов [b]druidqwerty[/b] к Dirt Town.
+description=
+description=[h2]Какие моды поддерживает (строго только моды автора)[/h2]
+description=Установщик проверяет [code]creator == 76561198068633311[/code] и [code]AppID == 5275590[/code] — он [b]никогда не показывает и не трогает чужие моды из ваших подписок Workshop[/b]:
+description=[list]
+description=[*][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3862247526]Dirt Town: Mod Economy[/url] ([code]VERSION.dll[/code] + [code]mod_shop_prices.toml[/code]) — бережёт личный [code]mod_shop_prices.local.toml[/code] и бэкапы.
+description=[*][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3862873969]Набор скинов персонажей (20 3D-образов)[/url] ([code]dxgi.dll[/code] + [code]character_skins/[/code]) — сохраняет [code]character_skins_config.toml[/code].
+description=[*][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3862616563]Dirt Town Radio[/url] ([code]WINMM.dll[/code] + [code]DirtRadio.exe[/code] строго парой) — проверяет .NET 8 и WebView2, не трогает [code]%LOCALAPPDATA%\DirtTownRadio\*[/code].
+description=[*][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240]Mercedes-Benz G 350 d | Пак Station Wagon 4.5[/url] — распознаёт автозагрузку из Steam Workshop, мягко предупреждает о дубле в [code]mods\dq_g350d_45[/code] (никогда не удаляет сам) и умеет ставить локально с GitHub без подписки.
+description=[*]Автоматически находит новые моды [b]druidqwerty[/b] для Dirt Town и полностью работает оффлайн благодаря встроенному каталогу.
+description=[/list]
+description=
+description=[h2]Безопасность и функции[/h2]
+description=[list]
+description=[*][b]Автопоиск путей + ручной выбор:[/b] сам находит Steam, Workshop ([code]5275590[/code]), папку Dirt Town и профиль/сейвы.
+description=[*][b]Два источника установки:[/b] из локальной папки Steam Workshop (основной) и с GitHub Releases (альтернативный).
+description=[*][b]Авто-бэкап сейвов и откат в 1 клик:[/b] перед каждой установкой, обновлением или удалением делает SHA-256 бэкап затрагиваемых файлов игры и (по галочке) [code]saves/[/code] + [code]player/[/code].
+description=[*][b]Защита от устаревшего кэша и чужих DLL:[/b] не откатывает свежую версию в игре на старый кэш Steam, не перезаписывает чужие DLL и блокирует операции при запущенных [code]dirttown.exe[/code] / [code]DirtRadio.exe[/code].
+description=[*][b]RU / EN интерфейс + CLI:[/b] переключение языка в 1 клик и консольный режим ([code]--cli --status/--install/--uninstall/--rollback[/code]).
+description=[/list]
+description=
+description=[h2]Как запустить[/h2]
+description=[olist]
+description=[*][b]Из Steam Workshop (рекомендуется):[/b] нажмите [b]«Подписаться»[/b], откройте [code]...\Steam\steamapps\workshop\content\5275590\3862873015\[/code] и запустите [b]DirtTownModInstaller.exe[/b].
+description=[*][b]С GitHub Releases:[/b] скачайте [code]DirtTownModInstaller.exe[/code] или [code].zip[/code] (уберите точку в начале): [code].github.com/druidqwerty/DirtTownModInstaller/releases/latest[/code]
+description=[/olist]
+description=
+description=[h2]Прозрачность и безопасность[/h2]
+description=[list]
+description=[*][b]Открытый C++20 Win32 (без обфускации и телеметрии):[/b] использует только системные библиотеки Windows.
+description=[*][b]Неподписанный .exe:[/b] SmartScreen или отдельные антивирусы могут показать предупреждение на бесплатный неподписанный инструмент с открытым кодом — каждый релиз собирается публично в GitHub Actions с SLSA Build Provenance и [code]SHA256SUMS.txt[/code].
+description=[*][b]SHA-256 (v1.0.0 CI DirtTownModInstaller.exe):[/b] [code]67525CE00A35F0DC4B98B5C8E33721450223AA7F9A21509D089ECC3AAA47747E[/code]
+description=[*][b]SHA-256 (v1.0.0 CI ZIP):[/b] [code]09049F6E160A4087CFE0322FA12C14ADF866B397E9C27F83B8114BFF693ECC9D[/code]
+description=[*][b]Исходники (уберите точку в начале):[/b] [code].github.com/druidqwerty/DirtTownModInstaller[/code]
+description=[/list]
+description=
+description=© 2026 druidqwerty. Лицензия MIT.
