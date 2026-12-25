@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "author_name": "druidqwerty",
+  "author_steam_id64": "76561198068633311",
+  "app_id": 5275590,
+  "catalog_url": "https://raw.githubusercontent.com/druidqwerty/DirtTownModInstaller/main/catalog.json",
+  "mods": [
+    {
+      "id": "mod_economy",
+      "name_en": "Dirt Town: Mod Economy",
+      "name_ru": "Экономика модов (Mod Economy)",
+      "description_en": "Makes modded vehicles, heavy machinery, and attachments purchasable in Forward Station Shop with balanced prices, 4-tab Economy Panel, Sell, Test Drive, and co-op sync.",
+      "description_ru": "Делает всю модовую технику и навесное оборудование платными в магазине передовой станции: сбалансированные цены, панель «Экономика», продажа, тест-драйв и синхронизация в коопе.",
+      "workshop_id": "3862247526",
+      "github_repo": "druidqwerty/DirtTownModEconomy",
+      "install_type": "game_root_files",
+      "files": [
+        "VERSION.dll",
+        "mod_shop_prices.toml"
+      ],
+      "directories": [],
+      "text_config_files": [
+        "mod_shop_prices.toml"
+      ],
+      "protected_files": [
+        "mod_shop_prices.local.toml",
+        "mod_shop_prices.toml.bak",
+        "mod_shop_prices.unlisted_export.toml",
+        "dirttown_mod_economy.log"
+      ],
+      "requires_branch": "staging4",
+      "requires_pair_update": false,
+      "allow_prerelease": false,
+      "check_dotnet8_desktop": false,
+      "check_webview2": false,
+      "native_mod_folder": "",
+      "binary_markers": {
+        "VERSION.dll": [
+          "dirttown_mod_economy.log",
+          "mod_shop_prices.toml",
+          "mod_shop_prices.local.toml"
+        ]
+      },
+      "notes_en": "Requires Steam beta branch 'staging4'. Keep your custom price overrides in mod_shop_prices.local.toml so updates never overwrite them.",
+      "notes_ru": "Требуется тестовая ветка Steam «staging4». Личные правки цен храните в mod_shop_prices.local.toml — они сохраняются при обновлениях."
+    },
+    {
+      "id": "dirt_radio",
+      "name_en": "Dirt Town Radio",
+      "name_ru": "Радио Dirt Town (Dirt Town Radio)",
+      "description_en": "Synchronized in-cab Yandex Music radio for solo and private co-op. Launches automatically with Dirt Town, includes hotkeys, OSD overlay, and diagnostics.",
+      "description_ru": "Синхронизированное радио Яндекс Музыки в кабине для одиночной игры и коопа. Автозапуск вместе с игрой, горячие клавиши, оверлей OSD и диагностика.",
+      "workshop_id": "3862616563",
+      "github_repo": "druidqwerty/DirtTownRadio",
+      "install_type": "game_root_files",
+      "files": [
+        "WINMM.dll",
+        "DirtRadio.exe"
+      ],
+      "directories": [],
+      "text_config_files": [],
+      "protected_files": [
+        "%LOCALAPPDATA%\\DirtTownRadio\\*"
+      ],
+      "requires_branch": "staging4",
+      "requires_pair_update": true,
+      "allow_prerelease": true,
+      "check_dotnet8_desktop": true,
+      "check_webview2": true,
+      "native_mod_folder": "",
+      "binary_markers": {
+        "WINMM.dll": [
+          "radio_native.log",
+          "DirtRadio.exe",
+          "DirtTownRadio"
+        ],
+        "DirtRadio.exe": [
+          "DirtTownRadio",
+          "DirtRadio"
+        ]
+      },
+      "notes_en": "Requires Steam beta branch 'staging4', .NET 8 Desktop Runtime x64, and Microsoft Edge WebView2 Runtime. WINMM.dll and DirtRadio.exe are always updated as a pair.",
+      "notes_ru": "Требуется ветка Steam «staging4», .NET 8 Desktop Runtime x64 и Microsoft Edge WebView2 Runtime. WINMM.dll и DirtRadio.exe всегда обновляются строго парой."
+    },
+    {
+      "id": "character_skins",
+      "name_en": "Dirt Town: Character Skins Pack (20 Outfits)",
+      "name_ru": "Набор скинов персонажей (20 образов)",
+      "description_en": "Adds 20 detailed 3D crew outfits (construction, heavy machinery, rescue, expedition) with an in-game F8 Wardrobe selector and full compatibility with Mod Economy & Radio.",
+      "description_ru": "Добавляет 20 детальных 3D-образов рабочих, операторов, спасателей и экспедиционников с внутриигровым гардеробом по F8. Полностью совместим с Mod Economy и Radio.",
+      "workshop_id": "3862873969",
+      "github_repo": "druidqwerty/DirtTownCharacterSkins",
+      "install_type": "game_root_and_dir",
+      "files": [
+        "dxgi.dll"
+      ],
+      "directories": [
+        "character_skins"
+      ],
+      "text_config_files": [
+        "character_skins/skins.toml"
+      ],
+      "protected_files": [
+        "character_skins_config.toml",
+        "dirttown_character_skins.log"
+      ],
+      "requires_branch": "staging4",
+      "requires_pair_update": false,
+      "allow_prerelease": false,
+      "check_dotnet8_desktop": false,
+      "check_webview2": false,
+      "native_mod_folder": "",
+      "binary_markers": {
+        "dxgi.dll": [
+          "character_skins_config.toml",
+          "dirttown_character_skins.log",
+          "avatar/dtskins/"
+        ]
+      },
+      "notes_en": "Press F8 in-game to open the Wardrobe. Your selected outfit and settings in character_skins_config.toml are preserved across updates.",
+      "notes_ru": "Нажмите F8 в игре для открытия Гардероба. Выбранный скин и настройки в character_skins_config.toml сохраняются при обновлениях."
+    },
+    {
+      "id": "g350d_pack",
+      "name_en": "Mercedes-Benz G 350 d | Station Wagon 4.5 Pack",
+      "name_ru": "Mercedes-Benz G 350 d | Пак Station Wagon 4.5",
+      "description_en": "Five detailed W464 G 350 d vehicles (Station Wagon 4.5, High Trail, Snowcat, Expedition 6x6, 6x6 Recovery Crane) with opening doors/hood, 3D OM 656 engine bay, and first-person cabin.",
+      "description_ru": "Пять детальных версий W464 G 350 d (Station Wagon 4.5, High Trail, Snowcat, Expedition 6x6, КМУ 6x6) с открываемыми дверями/капотом, 3D-дизелем OM 656 и салоном от 1-го лица.",
+      "workshop_id": "3862313240",
+      "github_repo": "druidqwerty/DirtTownG350d",
+      "install_type": "native_workshop_mod",
+      "files": [],
+      "directories": [],
+      "text_config_files": [],
+      "protected_files": [],
+      "requires_branch": "",
+      "requires_pair_update": false,
+      "allow_prerelease": false,
+      "check_dotnet8_desktop": false,
+      "check_webview2": false,
+      "native_mod_folder": "dq_g350d_45",
+      "binary_markers": {},
+      "notes_en": "Native Dirt Town Format 2 mod. When subscribed in Steam Workshop, the game loads it automatically (no manual copy needed). Never enable both Workshop and local mods\\dq_g350d_45 at the same time.",
+      "notes_ru": "Нативный мод Dirt Town (формат 2). При подписке в Steam Workshop игра подключает его сама (перенос не нужен). Не включайте одновременно Workshop и локальную копию в mods\\dq_g350d_45."
+    },
+    {
+      "id": "mod_installer",
+      "name_en": "Dirt Town Mod Installer (This App)",
+      "name_ru": "Установщик модов Dirt Town (это приложение)",
+      "description_en": "Standalone native mod manager and safe installer exclusively for druidqwerty's Dirt Town mods with SHA-256 verification, save backups, and one-click rollback.",
+      "description_ru": "Автономный нативный установщик и менеджер модов druidqwerty для Dirt Town с проверкой SHA-256, бэкапом сейвов и мгновенным откатом.",
+      "workshop_id": "3862873015",
+      "github_repo": "druidqwerty/DirtTownModInstaller",
+      "install_type": "self_tool",
+      "files": [
+        "DirtTownModInstaller.exe"
+      ],
+      "directories": [],
+      "text_config_files": [],
+      "protected_files": [],
+      "requires_branch": "",
+      "requires_pair_update": false,
+      "allow_prerelease": false,
+      "check_dotnet8_desktop": false,
+      "check_webview2": false,
+      "native_mod_folder": "",
+      "binary_markers": {},
+      "notes_en": "Checks GitHub Releases and Steam Workshop for newer versions of this installer.",
+      "notes_ru": "Проверяет наличие новой версии этого установщика на GitHub Releases и в Steam Workshop."
+    }
+  ]
+}

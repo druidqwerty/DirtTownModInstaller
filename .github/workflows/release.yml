@@ -1,0 +1,105 @@
+name: Build, Test & Attest Release
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+env:
+  PROJECT_NAME: DirtTownModInstaller
+  EXE_NAME: DirtTownModInstaller.exe
+
+jobs:
+  build-win64:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC x64 developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Setup Ninja
+        uses: seanmiddleditch/gha-setup-ninja@v5
+
+      - name: Configure & Build Release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: Run Offline Unit & Integration Tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          ctest --test-dir build --output-on-failure
+
+      - name: Package Release ZIP & SHA256SUMS
+        id: pkg
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "ci-$($env:GITHUB_SHA.Substring(0, 8))" }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $zipPath = "dist/$($env:PROJECT_NAME)-$tag-win64.zip"
+          Compress-Archive -Path "build/$($env:EXE_NAME)","catalog.json","README.md","LICENSE" -DestinationPath $zipPath -Force
+          $exeHash = (Get-FileHash "build/$($env:EXE_NAME)" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $zipHash = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$exeHash  $($env:EXE_NAME)`n$zipHash  $($env:PROJECT_NAME)-$tag-win64.zip`n" | Set-Content dist/SHA256SUMS.txt -Encoding utf8NoBOM
+          "zip_path=$zipPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8NoBOM
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8NoBOM
+
+      - name: Generate Cryptographic Build Provenance Attestation
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            ${{ steps.pkg.outputs.zip_path }}
+            build/${{ env.EXE_NAME }}
+
+      - name: Upload CI Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.PROJECT_NAME }}-${{ steps.pkg.outputs.tag }}-win64
+          path: |
+            ${{ steps.pkg.outputs.zip_path }}
+            dist/SHA256SUMS.txt
+            build/${{ env.EXE_NAME }}
+
+      - name: Publish GitHub Release on version tags
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tag = "${{ steps.pkg.outputs.tag }}"
+          $zip = "${{ steps.pkg.outputs.zip_path }}"
+          $exe = "build/$($env:EXE_NAME)"
+          $notesFile = "docs/RELEASE_$tag.md"
+          $PSNativeCommandUseErrorActionPreference = $false
+          gh release view $tag *> $null
+          $releaseExists = ($LASTEXITCODE -eq 0)
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($releaseExists) {
+            gh release upload $tag $zip $exe dist/SHA256SUMS.txt --clobber
+          } elseif (Test-Path $notesFile) {
+            gh release create $tag $zip $exe dist/SHA256SUMS.txt --title "Dirt Town Mod Installer $tag" --notes-file $notesFile
+          } else {
+            gh release create $tag $zip $exe dist/SHA256SUMS.txt --title "Dirt Town Mod Installer $tag" --generate-notes
+          }

@@ -1,0 +1,10 @@
+build/
+dist/
+workshop/content/
+__pycache__/
+*.pyc
+*.log
+.vs/
+.vscode/
+*.user
+*.suo
