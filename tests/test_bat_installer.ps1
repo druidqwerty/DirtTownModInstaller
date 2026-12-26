@@ -1,5 +1,5 @@
 ﻿# ==============================================================================
-# Automated Test Suite for DirtTownModInstaller.bat (v2.0.1)
+# Automated Test Suite for DirtTownModInstaller.bat (v2.1.0)
 # Runs on Windows PowerShell 5.1+ AND PowerShell 7+
 # ==============================================================================
 
@@ -240,12 +240,88 @@ function New-UnitCtx {
         try { $acf = Parse-AppWorkshopAcf ([System.IO.File]::ReadAllText($paths.WorkshopAcf, $script:Utf8NoBom)) } catch {}
     }
     return @{
-        ScriptPath = $script:BatPath; Lang = $Lang; Source = $Source; BackupSaves = $BackupSaves
+        ScriptPath = $script:BatPath; Lang = $Lang; Source = $Source; BundleDirOverride = ''; BundleInfo = $null
+        BackupSaves = $BackupSaves
         Offline = $Offline; DryRun = $false; AllowForeign = $AllowForeign; ForceLocalNative = $false
         ForceBranch = $false; SkipProcessCheck = $true; Paths = $paths; Config = @{}
         Catalog = (Load-EmbeddedCatalog); State = (Load-InstalledState $Sandbox.StateDir)
         Acf = $acf; SteamDetails = @{}; GitHubReleases = @{}; Evals = @()
     }
+}
+
+function New-TestBundle {
+    param([string]$BundleDir, [string]$PackVersion = 'v1.0.0')
+    [void][System.IO.Directory]::CreateDirectory($BundleDir)
+    $files = @{
+        'GameFolder/VERSION.dll'                         = 'BUNDLE_ECO_V1_dirttown_mod_economy.log_PAYLOAD'
+        'GameFolder/mod_shop_prices.toml'                = "price_scale = 1.0`r`n"
+        'GameFolder/WINMM.dll'                           = 'BUNDLE_RADIO_WINMM_radio_native.log_PAYLOAD'
+        'GameFolder/DirtRadio.exe'                       = 'BUNDLE_RADIO_EXE_DirtTownRadio_PAYLOAD'
+        'GameFolder/dxgi.dll'                            = 'BUNDLE_SKINS_DXGI_character_skins_config.toml_avatar/dtskins/'
+        'GameFolder/character_skins/skins.toml'          = "count = 40`n"
+        'GameFolder/character_skins/meshes/crew_01.skin' = 'MESH_DATA_CREW_01'
+        'UserModsFolder/dq_g350d_45/mod.toml'            = "id = 'dq_g350d_45'`nunits = 8`n"
+        'UserModsFolder/dq_g350d_45/assets/g350d.mesh'   = 'G350D_MESH_BYTES'
+    }
+    $hashes = @{}
+    $sumLines = New-Object System.Collections.Generic.List[string]
+    foreach ($rel in ($files.Keys | Sort-Object)) {
+        $abs = Join-Path $BundleDir ($rel -replace '/', '\')
+        Write-Utf8File $abs $files[$rel]
+        $h = Get-Sha256Hex $abs
+        $hashes[$rel] = $h
+        $sumLines.Add("$h  $rel")
+    }
+    Write-Utf8File (Join-Path $BundleDir 'SHA256SUMS.txt') (($sumLines.ToArray() -join "`n") + "`n")
+    $manifestObj = @{
+        schema_version = 1
+        pack_version   = $PackVersion
+        game           = 'Dirt Town'
+        app_id         = 5275590
+        author         = 'druidqwerty'
+        built_at_utc   = '2026-12-26T20:00:00Z'
+        mods           = @{
+            mod_economy = @{
+                repo   = 'druidqwerty/DirtTownModEconomy'
+                tag    = 'v1.3.0'
+                root   = 'GameFolder'
+                sha256 = @{
+                    'VERSION.dll'          = $hashes['GameFolder/VERSION.dll']
+                    'mod_shop_prices.toml' = $hashes['GameFolder/mod_shop_prices.toml']
+                }
+            }
+            dirt_radio = @{
+                repo   = 'druidqwerty/DirtTownRadio'
+                tag    = 'v1.1.0'
+                root   = 'GameFolder'
+                sha256 = @{
+                    'WINMM.dll'     = $hashes['GameFolder/WINMM.dll']
+                    'DirtRadio.exe' = $hashes['GameFolder/DirtRadio.exe']
+                }
+            }
+            character_skins = @{
+                repo   = 'druidqwerty/DirtTownCharacterSkins'
+                tag    = 'v1.2.0'
+                root   = 'GameFolder'
+                sha256 = @{
+                    'dxgi.dll'                           = $hashes['GameFolder/dxgi.dll']
+                    'character_skins/skins.toml'         = $hashes['GameFolder/character_skins/skins.toml']
+                    'character_skins/meshes/crew_01.skin'= $hashes['GameFolder/character_skins/meshes/crew_01.skin']
+                }
+            }
+            g350d_pack = @{
+                repo   = 'druidqwerty/DirtTownG350d'
+                tag    = 'v2.0.0'
+                root   = 'UserModsFolder/dq_g350d_45'
+                sha256 = @{
+                    'mod.toml'          = $hashes['UserModsFolder/dq_g350d_45/mod.toml']
+                    'assets/g350d.mesh' = $hashes['UserModsFolder/dq_g350d_45/assets/g350d.mesh']
+                }
+            }
+        }
+    }
+    Write-Utf8File (Join-Path $BundleDir 'PACK_MANIFEST.json') ($manifestObj | ConvertTo-Json -Depth 8)
+    return @{ Dir = $BundleDir; Hashes = $hashes; Manifest = $manifestObj }
 }
 
 function Run-TestCase {
@@ -306,7 +382,7 @@ try {
 
         $rHelp = Invoke-BatCli $trickyBat @('--help', '--lang', 'en')
         Assert-Equal 0 $rHelp.ExitCode ("--help failed from tricky path: " + $rHelp.Combined)
-        Assert-True ($rHelp.StdOut -match 'Dirt Town Mod Installer v2\.0\.1') 'Help must print v2.0.1 header'
+        Assert-True ($rHelp.StdOut -match 'Dirt Town Mod Installer v2\.1\.0') 'Help must print v2.1.0 header'
 
         $rStat = Invoke-BatCli $trickyBat @('--status', '--offline', '--lang', 'ru', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $trickyState)
         Assert-Equal 0 $rStat.ExitCode ("--status failed from tricky path: " + $rStat.Combined)
@@ -1097,6 +1173,203 @@ try {
         Assert-Equal 0 $rInt.ExitCode ("Interactive guide-only cancel must exit 0: " + $rInt.Combined)
         Assert-True ($rInt.StdOut -match 'text-only guide' -and $rInt.StdOut -match 'GitHub Releases') 'Interactive guide-only prompt must explain GitHub Releases'
         Assert-True (-not ($rInt.Combined -match '\[FATAL\]')) 'Interactive guide-only cancel must never hit [FATAL]'
+    }
+
+    # --------------------------------------------------------------------------
+    # Test 17: Sibling local bundle auto-detection, offline install all, protected configs & rollback
+    # --------------------------------------------------------------------------
+    Run-TestCase '17. Local bundle auto-detection, --status, --install all --offline, protected configs & rollback' {
+        $sb = New-SandboxEnv 't17_bundle_all' 'staging4'
+        $bDir = Join-Path $sb.Root 'DirtTownModPack_v1.0.0'
+        $bundle = New-TestBundle -BundleDir $bDir -PackVersion 'v1.0.0'
+        $sibBat = Join-Path $bDir 'DirtTownModInstaller.bat'
+        [System.IO.File]::Copy($script:BatPath, $sibBat, $true)
+
+        # Protected user configs must survive bundle install and rollback
+        $localEcoCfg = Join-Path $sb.GameDir 'mod_shop_prices.local.toml'
+        $userSkinCfg = Join-Path $sb.GameDir 'character_skins_config.toml'
+        Write-Utf8File $localEcoCfg "my_custom_price = 12345`n"
+        Write-Utf8File $userSkinCfg "selected_outfit = 19`n"
+        $hLocalEcoCfg = Get-Sha256Hex $localEcoCfg
+        $hUserSkinCfg = Get-Sha256Hex $userSkinCfg
+
+        # Auto-detect sibling bundle WITHOUT --source and WITHOUT --offline (must skip network & default to bundle)
+        $rStatEn = Invoke-BatCli $sibBat @('--status', '--lang', 'en', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+        Assert-Equal 0 $rStatEn.ExitCode ("Sibling bundle --status (en) failed: " + $rStatEn.Combined)
+        Assert-True ($rStatEn.StdOut -match 'Local Bundle Archive \(Pack v1\.0\.0, offline\)') ("Expected EN bundle source label: " + $rStatEn.StdOut)
+        Assert-True ($rStatEn.StdOut -match 'Pack v1\.3\.0' -and $rStatEn.StdOut -match 'Pack v2\.0\.0') 'Status must show Pack <tag> versions'
+        Assert-True ($rStatEn.StdOut -match '\[g350d_pack\][\s\S]{0,160}Ready to install') 'Unsubscribed g350d_pack in bundle must show Ready to install'
+
+        $rStatRu = Invoke-BatCli $sibBat @('--status', '--lang', 'ru', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+        Assert-Equal 0 $rStatRu.ExitCode 'Sibling bundle --status (ru) failed'
+        Assert-True ($rStatRu.StdOut -match 'Локальный архив \(Pack v1\.0\.0, оффлайн\)') ("Expected RU bundle source label: " + $rStatRu.StdOut)
+
+        # Install all 4 mods from sibling bundle offline
+        $rAll = Invoke-BatCli $sibBat @('--install', 'all', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+        Assert-Equal 0 $rAll.ExitCode ("Bundle --install all failed: " + $rAll.Combined)
+
+        Assert-Equal $bundle.Hashes['GameFolder/VERSION.dll'] (Get-Sha256Hex (Join-Path $sb.GameDir 'VERSION.dll')) 'VERSION.dll SHA-256 mismatch'
+        Assert-Equal $bundle.Hashes['GameFolder/mod_shop_prices.toml'] (Get-Sha256Hex (Join-Path $sb.GameDir 'mod_shop_prices.toml')) 'mod_shop_prices.toml SHA-256 mismatch'
+        Assert-Equal $bundle.Hashes['GameFolder/WINMM.dll'] (Get-Sha256Hex (Join-Path $sb.GameDir 'WINMM.dll')) 'WINMM.dll SHA-256 mismatch'
+        Assert-Equal $bundle.Hashes['GameFolder/DirtRadio.exe'] (Get-Sha256Hex (Join-Path $sb.GameDir 'DirtRadio.exe')) 'DirtRadio.exe SHA-256 mismatch'
+        Assert-Equal $bundle.Hashes['GameFolder/dxgi.dll'] (Get-Sha256Hex (Join-Path $sb.GameDir 'dxgi.dll')) 'dxgi.dll SHA-256 mismatch'
+        Assert-Equal $bundle.Hashes['GameFolder/character_skins/skins.toml'] (Get-Sha256Hex (Join-Path $sb.GameDir 'character_skins\skins.toml')) 'skins.toml SHA-256 mismatch'
+        Assert-Equal $bundle.Hashes['GameFolder/character_skins/meshes/crew_01.skin'] (Get-Sha256Hex (Join-Path $sb.GameDir 'character_skins\meshes\crew_01.skin')) 'crew_01.skin SHA-256 mismatch'
+        Assert-Equal $bundle.Hashes['UserModsFolder/dq_g350d_45/mod.toml'] (Get-Sha256Hex (Join-Path $sb.ProfDir 'mods\dq_g350d_45\mod.toml')) 'g350d mod.toml SHA-256 mismatch'
+        Assert-Equal $bundle.Hashes['UserModsFolder/dq_g350d_45/assets/g350d.mesh'] (Get-Sha256Hex (Join-Path $sb.ProfDir 'mods\dq_g350d_45\assets\g350d.mesh')) 'g350d.mesh SHA-256 mismatch'
+
+        # Protected configs preserved
+        Assert-Equal $hLocalEcoCfg (Get-Sha256Hex $localEcoCfg) 'mod_shop_prices.local.toml must be preserved'
+        Assert-Equal $hUserSkinCfg (Get-Sha256Hex $userSkinCfg) 'character_skins_config.toml must be preserved'
+
+        # State recorded with source = 'bundle'
+        $st = Load-InstalledState $sb.StateDir
+        foreach ($mid in @('mod_economy', 'dirt_radio', 'character_skins', 'g350d_pack')) {
+            Assert-True ($st.mods.ContainsKey($mid)) "installed_state.json missing $mid"
+            Assert-Equal 'bundle' $st.mods[$mid].source "$mid source must be 'bundle'"
+        }
+
+        # Post-install --status shows Installed (up to date) and Installed locally
+        $rPost = Invoke-BatCli $sibBat @('--status', '--offline', '--lang', 'en', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+        Assert-Equal 0 $rPost.ExitCode 'Post-install bundle --status failed'
+        Assert-True ($rPost.StdOut -match '\[mod_economy\][\s\S]{0,160}Installed \(up to date\)') 'mod_economy must be Installed (up to date)'
+        Assert-True ($rPost.StdOut -match '\[character_skins\][\s\S]{0,160}Installed \(up to date\)') 'character_skins must be Installed (up to date)'
+        Assert-True ($rPost.StdOut -match '\[g350d_pack\][\s\S]{0,160}Installed locally') 'g350d_pack must be Installed locally'
+
+        # Cycle [5] in interactive menu: bundle -> github -> workshop -> bundle; config.json must NEVER save 'bundle'
+        $rCyc = Invoke-BatCli $sibBat @('--offline', '--lang', 'en', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir) -StdInText "5`n5`n5`n0`n"
+        Assert-Equal 0 $rCyc.ExitCode ("Interactive [5] bundle cycle failed: " + $rCyc.Combined)
+        Assert-True (-not ($rCyc.Combined -match '\[FATAL\]')) 'Interactive [5] cycle must not crash'
+        $cfgPath = Join-Path $sb.StateDir 'config.json'
+        if ([System.IO.File]::Exists($cfgPath)) {
+            $cfgText = [System.IO.File]::ReadAllText($cfgPath, $script:Utf8NoBom)
+            Assert-True (-not ($cfgText -match '"bundle"')) 'config.json MUST NEVER persist source = "bundle"'
+        }
+
+        # Rollback character_skins backup -> removes dxgi.dll & character_skins/ while preserving user config
+        $baks = @(Get-BackupList $sb.StateDir)
+        $skinBak = $baks | Where-Object { $_.mod_id -eq 'character_skins' } | Select-Object -First 1
+        Assert-True ($null -ne $skinBak) 'character_skins backup must exist'
+        $rRb = Invoke-BatCli $sibBat @('--rollback', $skinBak.id, '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+        Assert-Equal 0 $rRb.ExitCode ("Bundle rollback failed: " + $rRb.Combined)
+        Assert-True (-not [System.IO.File]::Exists((Join-Path $sb.GameDir 'dxgi.dll'))) 'dxgi.dll must be removed after rollback'
+        Assert-True (-not [System.IO.Directory]::Exists((Join-Path $sb.GameDir 'character_skins'))) 'character_skins/ must be removed after rollback'
+        Assert-Equal $hUserSkinCfg (Get-Sha256Hex $userSkinCfg) 'character_skins_config.toml must survive rollback'
+
+        # Explicit --source bundle without any bundle present fails cleanly (RU & EN)
+        $rNoBundleEn = Invoke-BatCli $script:BatPath @('--status', '--source', 'bundle', '--offline', '--lang', 'en', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+        Assert-True ($rNoBundleEn.ExitCode -ne 0) '--source bundle without bundle must fail (en)'
+        Assert-True ($rNoBundleEn.StdOut -match 'PACK_MANIFEST\.json') 'Missing bundle error must mention PACK_MANIFEST.json (en)'
+        $rNoBundleRu = Invoke-BatCli $script:BatPath @('--status', '--source', 'bundle', '--offline', '--lang', 'ru', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+        Assert-True ($rNoBundleRu.ExitCode -ne 0) '--source bundle without bundle must fail (ru)'
+        Assert-True ($rNoBundleRu.StdOut -match 'PACK_MANIFEST\.json') 'Missing bundle error must mention PACK_MANIFEST.json (ru)'
+    }
+
+    # --------------------------------------------------------------------------
+    # Test 18: Bundle mode Workshop duplicate protection for g350d_pack
+    # --------------------------------------------------------------------------
+    Run-TestCase '18. Bundle mode Workshop duplicate protection for g350d_pack (skip on all, block single, allow --force-local-native)' {
+        $sb = New-SandboxEnv 't18_bundle_g350d' 'staging4'
+        $bDir = Join-Path $sb.Root 'PackDir'
+        $bundle = New-TestBundle -BundleDir $bDir -PackVersion 'v1.0.0'
+
+        # Subscribe g350d_pack (3862313240) in Steam Workshop
+        Write-Utf8File (Join-Path $sb.WsDir '3862313240\mod.toml') "id = 'dq_g350d_45'`n"
+        $acfText = @"
+"AppWorkshop"
+{
+	"appid"		"5275590"
+	"WorkshopItemsInstalled"
+	{
+		"3862313240"
+		{
+			"size"		"50000"
+			"timeupdated"		"1798000000"
+			"manifest"		"999"
+		}
+	}
+}
+"@
+        Write-Utf8File $sb.WsAcf $acfText
+
+        # 18a. --install all --bundle-dir <dir> installs 3 DLL mods and cleanly skips g350d_pack
+        $rAll = Invoke-BatCli $script:BatPath @('--install', 'all', '--bundle-dir', $bDir, '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+        Assert-Equal 0 $rAll.ExitCode ("Bundle --install all with subscribed g350d_pack failed: " + $rAll.Combined)
+        Assert-True ($rAll.StdOut -match '\[g350d_pack\].*already managed by Steam Workshop') 'g350d_pack must be skipped cleanly in batch bundle install'
+        Assert-True ([System.IO.File]::Exists((Join-Path $sb.GameDir 'VERSION.dll'))) 'VERSION.dll must be installed'
+        Assert-True ([System.IO.File]::Exists((Join-Path $sb.GameDir 'WINMM.dll'))) 'WINMM.dll must be installed'
+        Assert-True ([System.IO.File]::Exists((Join-Path $sb.GameDir 'dxgi.dll'))) 'dxgi.dll must be installed'
+        Assert-True (-not [System.IO.Directory]::Exists((Join-Path $sb.ProfDir 'mods\dq_g350d_45'))) 'Batch bundle install must NOT create duplicate mods\dq_g350d_45'
+
+        # 18b. Single --install g350d_pack --source bundle blocks without --force-local-native
+        $rBlk = Invoke-BatCli $script:BatPath @('--install', 'g350d_pack', '--source', 'bundle', '--bundle-dir', $bDir, '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+        Assert-True ($rBlk.ExitCode -ne 0) 'Single bundle install of subscribed g350d_pack MUST block without --force-local-native'
+        Assert-True ($rBlk.StdOut -match 'BLOCKED') 'Output must explicitly report duplicate block'
+        Assert-True (-not [System.IO.Directory]::Exists((Join-Path $sb.ProfDir 'mods\dq_g350d_45'))) 'Blocked single install must NOT create mods\dq_g350d_45'
+
+        # 18c. Single --install g350d_pack --source bundle --force-local-native succeeds
+        $rForce = Invoke-BatCli $script:BatPath @('--install', 'g350d_pack', '--source', 'bundle', '--bundle-dir', $bDir, '--force-local-native', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+        Assert-Equal 0 $rForce.ExitCode ("Forced local g350d_pack bundle install failed: " + $rForce.Combined)
+        Assert-Equal $bundle.Hashes['UserModsFolder/dq_g350d_45/mod.toml'] (Get-Sha256Hex (Join-Path $sb.ProfDir 'mods\dq_g350d_45\mod.toml')) 'Forced g350d_pack mod.toml must match bundle hash'
+    }
+
+    # --------------------------------------------------------------------------
+    # Test 19: Fail-closed tamper detection in bundle mode
+    # --------------------------------------------------------------------------
+    Run-TestCase '19. Fail-closed tamper detection in bundle mode (mutated file, manifest vs SHA256SUMS conflict, missing binary hash, unsafe root)' {
+        # 19a. Mutated file on disk vs manifest/SHA256SUMS -> abort without writing game files
+        $sbA = New-SandboxEnv 't19a_mutated' 'staging4'
+        $bDirA = Join-Path $sbA.Root 'PackA'
+        [void](New-TestBundle -BundleDir $bDirA -PackVersion 'v1.0.0')
+        Write-Utf8File (Join-Path $bDirA 'GameFolder\VERSION.dll') 'TAMPERED_EVIL_DLL_BYTES'
+
+        $rA = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'bundle', '--bundle-dir', $bDirA, '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sbA.GameDir, '--workshop-dir', $sbA.WsDir, '--profile-dir', $sbA.ProfDir, '--state-dir', $sbA.StateDir)
+        Assert-True ($rA.ExitCode -ne 0) 'Mutated bundle file must abort install'
+        Assert-True ($rA.StdOut -match 'SHA-256 mismatch') ("Expected SHA-256 mismatch message, got: " + $rA.StdOut)
+        Assert-True (-not [System.IO.File]::Exists((Join-Path $sbA.GameDir 'VERSION.dll'))) 'Mutated bundle file must NOT be copied to game dir'
+
+        # 19b. Conflicting SHA256SUMS.txt vs PACK_MANIFEST.json -> HashConflict = $true, fail-closed abort
+        $sbB = New-SandboxEnv 't19b_conflict' 'staging4'
+        $bDirB = Join-Path $sbB.Root 'PackB'
+        $bB = New-TestBundle -BundleDir $bDirB -PackVersion 'v1.0.0'
+        $badHex = 'f' * 64
+        $sumsPathB = Join-Path $bDirB 'SHA256SUMS.txt'
+        $sumsTextB = [System.IO.File]::ReadAllText($sumsPathB, $script:Utf8NoBom)
+        $sumsTextB = $sumsTextB.Replace($bB.Hashes['GameFolder/VERSION.dll'], $badHex)
+        Write-Utf8File $sumsPathB $sumsTextB
+
+        $bInfoB = Find-LocalBundleInfo -ScriptPath '' -BundleDirOverride $bDirB
+        Assert-True $bInfoB.Valid 'Bundle with hash conflict must still parse so conflict guard triggers explicitly'
+        Assert-True $bInfoB.HashConflict 'Find-LocalBundleInfo must flag HashConflict = $true on manifest vs SHA256SUMS disagreement'
+
+        $rB = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'bundle', '--bundle-dir', $bDirB, '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sbB.GameDir, '--workshop-dir', $sbB.WsDir, '--profile-dir', $sbB.ProfDir, '--state-dir', $sbB.StateDir)
+        Assert-True ($rB.ExitCode -ne 0) 'Conflicting SHA256SUMS.txt vs PACK_MANIFEST.json must abort fail-closed'
+        Assert-True ($rB.StdOut -match 'conflict' -and $rB.StdOut -match 'fail-closed') ("Expected conflict fail-closed message, got: " + $rB.StdOut)
+        Assert-True (-not [System.IO.File]::Exists((Join-Path $sbB.GameDir 'VERSION.dll'))) 'Conflicting bundle must NOT modify game files'
+
+        # 19c. Missing required binary hash (removed from both PACK_MANIFEST.json and SHA256SUMS.txt) -> fail-closed abort
+        $sbC = New-SandboxEnv 't19c_missing_hash' 'staging4'
+        $bDirC = Join-Path $sbC.Root 'PackC'
+        $bC = New-TestBundle -BundleDir $bDirC -PackVersion 'v1.0.0'
+        $bC.Manifest.mods.mod_economy.sha256.Remove('VERSION.dll')
+        Write-Utf8File (Join-Path $bDirC 'PACK_MANIFEST.json') ($bC.Manifest | ConvertTo-Json -Depth 8)
+        $sumsPathC = Join-Path $bDirC 'SHA256SUMS.txt'
+        $filteredLines = @([System.IO.File]::ReadAllLines($sumsPathC, $script:Utf8NoBom) | Where-Object { $_ -notmatch 'GameFolder/VERSION\.dll$' })
+        Write-Utf8File $sumsPathC (($filteredLines -join "`n") + "`n")
+
+        $rC = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'bundle', '--bundle-dir', $bDirC, '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sbC.GameDir, '--workshop-dir', $sbC.WsDir, '--profile-dir', $sbC.ProfDir, '--state-dir', $sbC.StateDir)
+        Assert-True ($rC.ExitCode -ne 0) 'Missing required binary hash in bundle must abort fail-closed'
+        Assert-True ($rC.StdOut -match 'missing required SHA-256' -and $rC.StdOut -match 'fail-closed') ("Expected missing required SHA-256 message, got: " + $rC.StdOut)
+        Assert-True (-not [System.IO.File]::Exists((Join-Path $sbC.GameDir 'VERSION.dll'))) 'Bundle missing binary hash must NOT write VERSION.dll'
+
+        # 19d. Unsafe root traversal in PACK_MANIFEST.json -> rejected by Find-LocalBundleInfo
+        $sbD = New-SandboxEnv 't19d_unsafe_root' 'staging4'
+        $bDirD = Join-Path $sbD.Root 'PackD'
+        $bD = New-TestBundle -BundleDir $bDirD -PackVersion 'v1.0.0'
+        $bD.Manifest.mods.mod_economy.root = '../escape'
+        Write-Utf8File (Join-Path $bDirD 'PACK_MANIFEST.json') ($bD.Manifest | ConvertTo-Json -Depth 8)
+        $bInfoD = Find-LocalBundleInfo -ScriptPath '' -BundleDirOverride $bDirD
+        Assert-True (-not $bInfoD.Valid) 'Unsafe root path ../escape must be rejected by Find-LocalBundleInfo'
     }
 } finally {
     if ([System.IO.Directory]::Exists($script:SandboxRoot)) {

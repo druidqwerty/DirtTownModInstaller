@@ -6,6 +6,38 @@
 
 ---
 
+## v2.1.0 — 2026-12-26 (Offline Local Bundle Support)
+
+### Summary
+- Bumped `$script:AppVersion` and header comment to `2.1.0` (UTF-8 without BOM, CRLF, zero `.exe`/`.dll` binaries).
+- Added **`Find-LocalBundleInfo -ScriptPath -BundleDirOverride`**:
+  - Supports explicit `--bundle-dir <path>` or auto-detection of a sibling `PACK_MANIFEST.json` next to `DirtTownModInstaller.bat` with at least one of `GameFolder/` or `UserModsFolder/`.
+  - Validates `app_id` (`5275590`), `author` (`druidqwerty`), and every mod's `root` and relative file paths with `Test-SafeRelativePath` + `Test-PathStartsWithDir`.
+  - Loads root `SHA256SUMS.txt` if present, merges `mods.<id>.sha256` and root `SHA256SUMS.txt` (stripping `<root>/` prefix) into per-mod normalized `Sha256Sums`, and sets `HashConflict = $true` on any hash disagreement.
+- **CLI & Default Source (`Invoke-Main`, `Show-CliHelp`, `Save-AppConfig`):**
+  - Added `--source bundle` (`--source github|workshop|bundle`) and `--bundle-dir <path>` with bilingual RU/EN help.
+  - Defaults `$Ctx.Source = 'bundle'` when a valid sibling or `--bundle-dir` bundle is detected and `--source` is not explicitly specified; fails cleanly in RU/EN when `--source bundle` is requested without a valid bundle.
+  - Guarded `Save-AppConfig` and menu `[5]` so `'bundle'` is never persisted into `config.json`.
+- **`Invoke-RefreshAll`:** skips GitHub and Steam network calls when `$Ctx.Source -eq 'bundle'` for instant offline startup, and populates `$Ctx.BundleInfo`.
+- **`Test-IsKnownModFile` & `Invoke-EvaluateSingleMod`:**
+  - Added `-BundleHash` / `-BundleNormHash` parameters to `Test-IsKnownModFile` (also wired in `Invoke-Diagnose` and `Invoke-RepairClean`) so local bundle files are recognized as author files.
+  - Displays `Pack <tag>` as `AvailableVersionLabel` in `bundle` mode; accurately computes `ReadyToInstall`, `InstalledUpToDate`, `UpdateAvailable`, `InstalledLocal`, `ManagedBySteam` (+ duplicate warning), `ConflictForeign`, and `HasBrokenDxgi`.
+- **`Invoke-InstallOrUpdateMod`:**
+  - Implemented `$effectiveSource -eq 'bundle'` with strict fail-closed checks (missing bundle, missing mod, `HashConflict`, missing required SHA-256 hash in `PACK_MANIFEST.json`/`SHA256SUMS.txt`, mutated file on disk).
+  - Reuses existing copy plan, SHA-256 verification, `--dry-run`, backup, atomic copy, post-copy verify, auto-rollback, `installed_state.json`, and `g350d_pack` Steam Workshop duplicate guard (`--install all` / `[1]->[A]` skips `g350d_pack` when `3862313240` is subscribed; single `--install g350d_pack` blocks unless `--force-local-native`).
+- **Dashboard & Interactive Menu (`Show-StatusDashboard`, `Start-InteractiveMenu`):**
+  - Displays `Локальный архив (Pack <ver>, оффлайн)` / `Local Bundle Archive (Pack <ver>, offline)` in `bundle` mode.
+  - Cycles `[5]` through `bundle -> github -> workshop -> bundle` when a valid bundle is present (keeping `github <-> workshop` standalone).
+  - Option `[3] -> [B]` keeps using `bundle` when `$Ctx.Source -eq 'bundle'` and `$Ctx.Offline`, otherwise switches to `github`.
+- **Catalog & Docs Parity:** updated `g350d_pack` description in both `catalog.json` and `$script:EmbeddedCatalogJson` (8 W464 G 350 d expedition units) and synced `character_skins` to 40 outfits in `$script:EmbeddedCatalogJson`; updated `README.md`, `docs/BOOSTY_1.0.0.md`, and added `docs/RELEASE_v2.1.0.md`.
+- **Automated Tests (`tests/test_bat_installer.ps1`):** added `Test 17` (sibling bundle auto-detection, `--status`, `--install all --offline`, protected configs, `[5]` cycle without saving `bundle`, rollback, missing-bundle error), `Test 18` (`bundle` mode `g350d_pack` Workshop duplicate guard), and `Test 19` (fail-closed tamper detection: mutated file, `SHA256SUMS.txt` vs `PACK_MANIFEST.json` conflict, missing required binary hash, unsafe `root` traversal).
+
+### Verification
+- `powershell.exe -NoProfile -ExecutionPolicy Bypass -File projects/dirttown-mod-installer/tests/test_bat_installer.ps1` (Windows PowerShell `5.1.26100.8457`): **19 passed, 0 failed** (`EXIT 0`).
+- Hygiene check on `DirtTownModInstaller.bat`: `252175` bytes, UTF-8 without BOM (`BOM=False`), CRLF (`BARE_LF=0`), zero `.exe`/`.dll` files in repo (`BAD_BINS=0`).
+
+---
+
 ## v2.0.1 — 2026-12-26 (Guide-Only Steam Workshop Compatibility)
 
 ### Summary
