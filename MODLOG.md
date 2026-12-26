@@ -6,6 +6,34 @@
 
 ---
 
+## v2.0.1 — 2026-12-26 (Guide-Only Steam Workshop Compatibility)
+
+### Summary
+- Added boolean `workshop_guide_only` field to `catalog.json`, the embedded catalog in `DirtTownModInstaller.bat`, `Convert-RawModSpec` (defaults to `$false` for legacy JSON without the field), and `discovered_remote` entries:
+  - `mod_economy` (`3862247526`): `true`
+  - `dirt_radio` (`3862616563`): `true`
+  - `character_skins` (`3862873969`): `true`
+  - `g350d_pack` (`3862313240`): `false` (native Format 2 Steam Workshop mod)
+  - `mod_installer`: `false`
+- Updated `$script:AppVersion` and header comment to `2.0.1`.
+- **`Invoke-EvaluateSingleMod`:**
+  - Never marks guide-only mods as `WorkshopStale` and never compares game files against `README.txt`-only Workshop folders (`$useWsFiles = $ev.WorkshopDownloaded -and -not $isGuideOnly`).
+  - Sets `$ev.WorkshopLabel = "WS <id> (гайд)"` / `"WS <id> (guide)"`.
+  - Keeps preferring `GH <TagName>` for `AvailableVersionLabel` even when `Source -eq 'workshop'` (and shows `'-'` instead of a misleading guide-edit timestamp when offline).
+  - Adds a clear warning when a guide-only mod is not installed under `Source -eq 'workshop'` noting that installation uses GitHub Releases.
+- **`Invoke-InstallOrUpdateMod`:**
+  - Non-interactive CLI (`--source workshop` on a guide-only mod) returns `$res.Success = $false` with a clear bilingual RU/EN explanation referencing `--source github` instead of failing with `Missing required file`.
+  - Interactive menu prints the same warning in yellow and asks `[Y/n]` (null-safe via `Read-MenuLine`) whether to install directly from GitHub Releases for that mod only (cleanly cancelling on `n`/EOF, leaving global `$Ctx.Source` intact). Uses `$effectiveSource` consistently for source prep, stale-cache guards, and `installed_state.json`.
+- **`Start-InteractiveMenu` (`[5]`) & `Show-StatusDashboard`:** added a short reminder that DLL mods (`Mod Economy`, `Dirt Town Radio`, `Character Skins`) on Steam Workshop are guide-only and install from GitHub Releases (`Wait-KeyContinue` after switching to `workshop` so the hint stays visible before `Clear-Host`).
+- Updated `README.md`, `docs/BOOSTY_1.0.0.md`, and added `docs/RELEASE_v2.0.1.md`.
+- Updated `tests/test_bat_installer.ps1` (adapted Tests 3, 4, 7, 8, 13 to guide-only v2.0.1 semantics using a local loopback mock GitHub ZIP server, keeping non-guide-only Workshop engine coverage in Test 4) and added **`Test 16`**.
+
+### Verification
+- `powershell.exe -NoProfile -ExecutionPolicy Bypass -File projects/dirttown-mod-installer/tests/test_bat_installer.ps1` (Windows PowerShell `5.1.26100.8457`): **16 passed, 0 failed** (`EXIT 0`).
+- Encoding check on `DirtTownModInstaller.bat`: `226816` bytes, UTF-8 without BOM (`BOM=False`), CRLF (`BARE_LF=0`).
+
+---
+
 ## v2.0.0 — 2026-12-26 (Plain-Text Single-File `.bat` Redesign + Launch Rescue Tool)
 
 ### Summary

@@ -12,6 +12,7 @@
       "description_en": "Makes modded vehicles, heavy machinery, and attachments purchasable in Forward Station Shop with balanced prices, 4-tab Economy Panel, Sell, Test Drive, and co-op sync.",
       "description_ru": "Делает всю модовую технику и навесное оборудование платными в магазине передовой станции: сбалансированные цены, панель «Экономика», продажа, тест-драйв и синхронизация в коопе.",
       "workshop_id": "3862247526",
+      "workshop_guide_only": true,
       "github_repo": "druidqwerty/DirtTownModEconomy",
       "install_type": "game_root_files",
       "files": [
@@ -51,6 +52,7 @@
       "description_en": "Synchronized in-cab Yandex Music radio for solo and private co-op. Launches automatically with Dirt Town, includes hotkeys, OSD overlay, and diagnostics.",
       "description_ru": "Синхронизированное радио Яндекс Музыки в кабине для одиночной игры и коопа. Автозапуск вместе с игрой, горячие клавиши, оверлей OSD и диагностика.",
       "workshop_id": "3862616563",
+      "workshop_guide_only": true,
       "github_repo": "druidqwerty/DirtTownRadio",
       "install_type": "game_root_files",
       "files": [
@@ -89,6 +91,7 @@
       "description_en": "Adds 20 detailed 3D crew outfits (construction, heavy machinery, rescue, expedition) with an in-game F8 Wardrobe selector and full compatibility with Mod Economy & Radio.",
       "description_ru": "Добавляет 20 детальных 3D-образов рабочих, операторов, спасателей и экспедиционников с внутриигровым гардеробом по F8. Полностью совместим с Mod Economy и Radio.",
       "workshop_id": "3862873969",
+      "workshop_guide_only": true,
       "github_repo": "druidqwerty/DirtTownCharacterSkins",
       "install_type": "game_root_and_dir",
       "files": [
@@ -127,6 +130,7 @@
       "description_en": "Five detailed W464 G 350 d vehicles (Station Wagon 4.5, High Trail, Snowcat, Expedition 6x6, 6x6 Recovery Crane) with opening doors/hood, 3D OM 656 engine bay, and first-person cabin.",
       "description_ru": "Пять детальных версий W464 G 350 d (Station Wagon 4.5, High Trail, Snowcat, Expedition 6x6, КМУ 6x6) с открываемыми дверями/капотом, 3D-дизелем OM 656 и салоном от 1-го лица.",
       "workshop_id": "3862313240",
+      "workshop_guide_only": false,
       "github_repo": "druidqwerty/DirtTownG350d",
       "install_type": "native_workshop_mod",
       "files": [],
@@ -150,6 +154,7 @@
       "description_en": "Self-contained plain-text .bat interactive mod installer & rescue tool exclusively for druidqwerty's Dirt Town mods with SHA-256 verification, staging4 branch guard, save backups, and byte-exact rollback.",
       "description_ru": "Автономный текстовый .bat-установщик и инструмент восстановления запуска строго для модов druidqwerty для Dirt Town с проверкой SHA-256, контролем ветки staging4, бэкапом сейвов и побайтовым откатом.",
       "workshop_id": "",
+      "workshop_guide_only": false,
       "github_repo": "druidqwerty/DirtTownModInstaller",
       "install_type": "self_tool",
       "files": [

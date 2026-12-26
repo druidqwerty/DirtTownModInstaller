@@ -20,7 +20,7 @@ if "%DTINST_EC%"=="9009" (
 endlocal & exit /b %DTINST_EC%
 ###DTINST_PS_BEGIN###
 # ==============================================================================
-# Dirt Town Mod Installer v2.0.0 (druidqwerty)
+# Dirt Town Mod Installer v2.0.1 (druidqwerty)
 # Plain-text, zero-obfuscation, PowerShell 5.1+ hybrid .bat mod manager & rescue tool
 # Strictly author's mods only: creator == 76561198068633311, AppID == 5275590
 # Source & CI Releases: https://github.com/druidqwerty/DirtTownModInstaller
@@ -57,7 +57,7 @@ public static class DTInstNative {
 }
 
 # --- Constants ---
-$script:AppVersion         = '2.0.0'
+$script:AppVersion         = '2.0.1'
 $script:AuthorName         = 'druidqwerty'
 $script:AuthorSteamId64    = '76561198068633311'
 $script:DirtTownAppId      = 5275590
@@ -83,6 +83,7 @@ $script:EmbeddedCatalogJson = @'
       "description_en": "Makes modded vehicles, heavy machinery, and attachments purchasable in Forward Station Shop with balanced prices, 4-tab Economy Panel, Sell, Test Drive, and co-op sync.",
       "description_ru": "Делает всю модовую технику и навесное оборудование платными в магазине передовой станции: сбалансированные цены, панель «Экономика», продажа, тест-драйв и синхронизация в коопе.",
       "workshop_id": "3862247526",
+      "workshop_guide_only": true,
       "github_repo": "druidqwerty/DirtTownModEconomy",
       "install_type": "game_root_files",
       "files": [
@@ -122,6 +123,7 @@ $script:EmbeddedCatalogJson = @'
       "description_en": "Synchronized in-cab Yandex Music radio for solo and private co-op. Launches automatically with Dirt Town, includes hotkeys, OSD overlay, and diagnostics.",
       "description_ru": "Синхронизированное радио Яндекс Музыки в кабине для одиночной игры и коопа. Автозапуск вместе с игрой, горячие клавиши, оверлей OSD и диагностика.",
       "workshop_id": "3862616563",
+      "workshop_guide_only": true,
       "github_repo": "druidqwerty/DirtTownRadio",
       "install_type": "game_root_files",
       "files": [
@@ -160,6 +162,7 @@ $script:EmbeddedCatalogJson = @'
       "description_en": "Adds 20 detailed 3D crew outfits (construction, heavy machinery, rescue, expedition) with an in-game F8 Wardrobe selector and full compatibility with Mod Economy & Radio.",
       "description_ru": "Добавляет 20 детальных 3D-образов рабочих, операторов, спасателей и экспедиционников с внутриигровым гардеробом по F8. Полностью совместим с Mod Economy и Radio.",
       "workshop_id": "3862873969",
+      "workshop_guide_only": true,
       "github_repo": "druidqwerty/DirtTownCharacterSkins",
       "install_type": "game_root_and_dir",
       "files": [
@@ -198,6 +201,7 @@ $script:EmbeddedCatalogJson = @'
       "description_en": "Five detailed W464 G 350 d vehicles (Station Wagon 4.5, High Trail, Snowcat, Expedition 6x6, 6x6 Recovery Crane) with opening doors/hood, 3D OM 656 engine bay, and first-person cabin.",
       "description_ru": "Пять детальных версий W464 G 350 d (Station Wagon 4.5, High Trail, Snowcat, Expedition 6x6, КМУ 6x6) с открываемыми дверями/капотом, 3D-дизелем OM 656 и салоном от 1-го лица.",
       "workshop_id": "3862313240",
+      "workshop_guide_only": false,
       "github_repo": "druidqwerty/DirtTownG350d",
       "install_type": "native_workshop_mod",
       "files": [],
@@ -221,6 +225,7 @@ $script:EmbeddedCatalogJson = @'
       "description_en": "Self-contained plain-text .bat interactive mod installer & rescue tool exclusively for druidqwerty's Dirt Town mods with SHA-256 verification, staging4 branch guard, save backups, and byte-exact rollback.",
       "description_ru": "Автономный текстовый .bat-установщик и инструмент восстановления запуска строго для модов druidqwerty для Dirt Town с проверкой SHA-256, контролем ветки staging4, бэкапом сейвов и побайтовым откатом.",
       "workshop_id": "",
+      "workshop_guide_only": false,
       "github_repo": "druidqwerty/DirtTownModInstaller",
       "install_type": "self_tool",
       "files": [
@@ -1550,6 +1555,7 @@ function Convert-RawModSpec {
         description_en        = Get-PropString $Raw 'description_en' ''
         description_ru        = Get-PropString $Raw 'description_ru' ''
         workshop_id           = Get-PropString $Raw 'workshop_id' ''
+        workshop_guide_only   = Get-PropBool $Raw 'workshop_guide_only' $false
         github_repo           = Get-PropString $Raw 'github_repo' ''
         install_type          = Get-PropString $Raw 'install_type' 'game_root_files'
         files                 = @(Get-PropStringArray $Raw 'files')
@@ -1600,6 +1606,9 @@ function Merge-RemoteCatalog {
             $replaced = $false
             for ($i = 0; $i -lt $Catalog.Mods.Count; $i++) {
                 if ($Catalog.Mods[$i].id -eq $spec.id) {
+                    if ($null -eq $rm.PSObject.Properties['workshop_guide_only']) {
+                        $spec.workshop_guide_only = [bool]$Catalog.Mods[$i].workshop_guide_only
+                    }
                     $Catalog.Mods[$i] = $spec
                     $replaced = $true
                     break
@@ -2240,6 +2249,7 @@ function Invoke-EvaluateSingleMod {
     }
 
     $stateRec = if ($Ctx.State.mods.ContainsKey($Spec.id)) { $Ctx.State.mods[$Spec.id] } else { $null }
+    $isGuideOnly = [bool]($Spec.workshop_guide_only -eq $true)
     $wsModDir = ''
     if (Test-SpecHasWorkshopId $Spec) {
         $wid = $Spec.workshop_id
@@ -2251,7 +2261,7 @@ function Invoke-EvaluateSingleMod {
             $ev.WorkshopInAcf = $true
             $det = $Ctx.Acf.Details[$wid]
             if ($ev.WorkshopAcfTimeUpdated -eq 0) { $ev.WorkshopAcfTimeUpdated = $det.TimeUpdated }
-            if ($det.LatestTimeUpdated -gt $ev.WorkshopAcfTimeUpdated -and $ev.WorkshopAcfTimeUpdated -gt 0) {
+            if (-not $isGuideOnly -and $det.LatestTimeUpdated -gt $ev.WorkshopAcfTimeUpdated -and $ev.WorkshopAcfTimeUpdated -gt 0) {
                 $ev.WorkshopStale = $true
             }
         }
@@ -2262,7 +2272,7 @@ function Invoke-EvaluateSingleMod {
         if ($Ctx.SteamDetails.ContainsKey($wid)) {
             $ev.SteamApiVerified = $true
             $ev.SteamInfo = $Ctx.SteamDetails[$wid]
-            if ($ev.WorkshopAcfTimeUpdated -gt 0 -and $ev.SteamInfo.TimeUpdated -gt $ev.WorkshopAcfTimeUpdated) {
+            if (-not $isGuideOnly -and $ev.WorkshopAcfTimeUpdated -gt 0 -and $ev.SteamInfo.TimeUpdated -gt $ev.WorkshopAcfTimeUpdated) {
                 $ev.WorkshopStale = $true
             }
         }
@@ -2288,6 +2298,8 @@ function Invoke-EvaluateSingleMod {
 
     if (-not (Test-SpecHasWorkshopId $Spec)) {
         $ev.WorkshopLabel = Pick-Lang $Ctx.Lang 'Только GitHub' 'GitHub only'
+    } elseif ($isGuideOnly) {
+        $ev.WorkshopLabel = "WS $($Spec.workshop_id)" + (Pick-Lang $Ctx.Lang ' (гайд)' ' (guide)')
     } elseif ($ev.WorkshopDownloaded) {
         $suffix = if ($ev.WorkshopStale) { Pick-Lang $Ctx.Lang ' (кэш устарел)' ' (stale cache)' } else { Pick-Lang $Ctx.Lang ' (скачан)' ' (downloaded)' }
         $ev.WorkshopLabel = "WS $($Spec.workshop_id)$suffix"
@@ -2299,6 +2311,8 @@ function Invoke-EvaluateSingleMod {
 
     if ($null -ne $ev.GitHubInfo -and $ev.GitHubInfo.Found -and $ev.GitHubInfo.TagName -ne '') {
         $ev.AvailableVersionLabel = "GH $($ev.GitHubInfo.TagName)"
+    } elseif ($isGuideOnly) {
+        $ev.AvailableVersionLabel = '-'
     } elseif ($ev.SteamApiVerified -and $ev.SteamInfo.TimeUpdated -gt 0) {
         $ev.AvailableVersionLabel = 'WS ' + (Format-UnixTime $ev.SteamInfo.TimeUpdated)
     } elseif ($ev.WorkshopAcfTimeUpdated -gt 0) {
@@ -2369,10 +2383,11 @@ function Invoke-EvaluateSingleMod {
     }
 
     # --- GameRootFiles & GameRootAndDir ---
+    $useWsFiles = ($ev.WorkshopDownloaded -and -not $isGuideOnly)
     $allRelSet = New-Object System.Collections.Generic.HashSet[string]([System.StringComparer]::OrdinalIgnoreCase)
     foreach ($f in $Spec.files) { [void]$allRelSet.Add((Normalize-RelKey $f)) }
     foreach ($d in $Spec.directories) {
-        if ($ev.WorkshopDownloaded) {
+        if ($useWsFiles) {
             foreach ($rf in (Collect-RelativeFilesUnderDir $wsModDir $d)) { [void]$allRelSet.Add($rf) }
         }
         if ($Ctx.Paths.GameDirValid) {
@@ -2381,12 +2396,12 @@ function Invoke-EvaluateSingleMod {
     }
     $allRelFiles = @(@($allRelSet) | Sort-Object)
 
-    $wsSums = if ($ev.WorkshopDownloaded) { Read-DirSha256Sums $wsModDir } else { @{} }
+    $wsSums = if ($useWsFiles) { Read-DirSha256Sums $wsModDir } else { @{} }
     $ghSums = if ($null -ne $ev.GitHubInfo -and $ev.GitHubInfo.Found) { $ev.GitHubInfo.Sha256Sums } else { @{} }
 
     $anyRequiredMissing = $false
-    $allWsRequiredPresent = $ev.WorkshopDownloaded
-    $allMatchWorkshop = $ev.WorkshopDownloaded
+    $allWsRequiredPresent = $useWsFiles
+    $allMatchWorkshop = $useWsFiles
     $allMatchGhBin = ($ghSums.Count -gt 0)
     $anyGhBinChecked = $false
     $allMatchGhCfg = ($ghSums.Count -gt 0)
@@ -2406,7 +2421,7 @@ function Invoke-EvaluateSingleMod {
         }
 
         $gameFile = if ($Ctx.Paths.GameDirValid) { Join-RelPath $Ctx.Paths.GameDir $rel } else { '' }
-        $wsFile   = if ($ev.WorkshopDownloaded) { Join-RelPath $wsModDir $rel } else { '' }
+        $wsFile   = if ($useWsFiles) { Join-RelPath $wsModDir $rel } else { '' }
         $gameExists = ($gameFile -ne '' -and [System.IO.File]::Exists($gameFile))
         $wsExists   = ($wsFile -ne '' -and [System.IO.File]::Exists($wsFile))
 
@@ -2493,7 +2508,7 @@ function Invoke-EvaluateSingleMod {
 
     foreach ($d in $Spec.directories) {
         $gFiles = @(if ($Ctx.Paths.GameDirValid) { Collect-RelativeFilesUnderDir $Ctx.Paths.GameDir $d })
-        $wFiles = @(if ($ev.WorkshopDownloaded)  { Collect-RelativeFilesUnderDir $wsModDir $d })
+        $wFiles = @(if ($useWsFiles) { Collect-RelativeFilesUnderDir $wsModDir $d })
         if ($gFiles.Count -eq 0) { $anyRequiredMissing = $true }
         if ($wFiles.Count -eq 0) { $allWsRequiredPresent = $false }
     }
@@ -2518,6 +2533,11 @@ function Invoke-EvaluateSingleMod {
     if ($anyRequiredMissing) {
         $ev.InstalledInGame = $false
         $ev.InGameVersionLabel = '-'
+        if ($isGuideOnly -and $Ctx.Source -eq 'workshop') {
+            $ev.Warnings.Add((Pick-Lang $Ctx.Lang `
+                "В Steam Workshop ($($Spec.workshop_id)) размещён только текстовый гайд по правилам игры — установка идёт с GitHub Releases (--source github)." `
+                "Steam Workshop ($($Spec.workshop_id)) contains a text-only guide per game rules — install from GitHub Releases (--source github)."))
+        }
         $ghReady = ($Ctx.Source -eq 'github' -and $null -ne $ev.GitHubInfo -and $ev.GitHubInfo.Found -and $ev.GitHubInfo.ZipDownloadUrl -ne '')
         if ($allWsRequiredPresent -or $ghReady) {
             $ev.Status = 'ReadyToInstall'
@@ -2552,7 +2572,7 @@ function Invoke-EvaluateSingleMod {
 
     # Stale Steam Workshop cache protection (prevent downgrading newer game files!)
     $gameNewerThanWs = $false
-    if ($ev.WorkshopDownloaded -and -not $allMatchWorkshop) {
+    if ($useWsFiles -and -not $allMatchWorkshop) {
         if ($anyGhChecked -and $allMatchGh) {
             $gameNewerThanWs = $true
         } elseif ($null -ne $stateRec -and $ev.WorkshopAcfTimeUpdated -gt 0 -and
@@ -2677,6 +2697,7 @@ function Invoke-RefreshAll {
                         description_en        = 'Newly discovered Dirt Town mod by druidqwerty on Steam Workshop.'
                         description_ru        = 'Новый мод автора druidqwerty, обнаруженный в Steam Workshop для Dirt Town.'
                         workshop_id           = $wid
+                        workshop_guide_only   = $false
                         github_repo           = ''
                         install_type          = 'discovered_remote'
                         files                 = @()
@@ -2829,8 +2850,30 @@ function Invoke-InstallOrUpdateMod {
         }
     }
 
+    # Guide-only Steam Workshop guard (DLL/EXE mods contain only README.txt in Workshop)
+    $effectiveSource = $Ctx.Source
+    if ($effectiveSource -eq 'workshop' -and $spec.workshop_guide_only) {
+        $guideMsgRu = "В Steam Workshop ($($spec.workshop_id)) по правилам Dirt Town размещён только текстовый гайд (без .dll/.exe). Установите этот мод с GitHub Releases (--source github)."
+        $guideMsgEn = "Steam Workshop ($($spec.workshop_id)) contains a text-only guide per Dirt Town rules (no .dll/.exe). Install this mod from GitHub Releases (--source github)."
+        if (-not $Interactive) {
+            $res.Message = Pick-Lang $Ctx.Lang $guideMsgRu $guideMsgEn
+            return $res
+        }
+        Write-ColorLine '' 'Yellow'
+        Write-ColorLine ("  [!] " + (Pick-Lang $Ctx.Lang $guideMsgRu $guideMsgEn)) 'Yellow'
+        $ansGuide = Read-MenuLine (Pick-Lang $Ctx.Lang '  Установить этот мод сейчас напрямую с GitHub Releases? [Y/n]' '  Install this mod directly from GitHub Releases now? [Y/n]')
+        $trimGuide = if ($null -eq $ansGuide) { '' } else { $ansGuide.Trim() }
+        if ($null -eq $ansGuide -or ($trimGuide -ne '' -and -not ($trimGuide -match '^(y|yes|д|да)$'))) {
+            $res.Success = $true
+            $res.Skipped = $true
+            $res.Message = Pick-Lang $Ctx.Lang 'Отменено: установка из guide-only Steam Workshop не выполнялась.' 'Cancelled: guide-only Steam Workshop install skipped.'
+            return $res
+        }
+        $effectiveSource = 'github'
+    }
+
     # Stale Workshop cache downgrade block
-    if ($Ctx.Source -eq 'workshop' -and $preEval.Status -eq 'InstalledStaleWorkshopCache') {
+    if ($effectiveSource -eq 'workshop' -and $preEval.Status -eq 'InstalledStaleWorkshopCache') {
         $res.Success = $true; $res.Skipped = $true
         $res.Message = Pick-Lang $Ctx.Lang `
             "Пропущено: в игре уже установлена более свежая версия $($spec.name_ru), чем локальный кэш Steam Workshop. Даунгрейд заблокирован." `
@@ -2838,7 +2881,7 @@ function Invoke-InstallOrUpdateMod {
         return $res
     }
 
-    if ($Ctx.Source -eq 'workshop' -and $preEval.Status -eq 'UpdateAvailable' -and $preEval.WorkshopStale -and $preEval.WorkshopCacheMatchesGame) {
+    if ($effectiveSource -eq 'workshop' -and $preEval.Status -eq 'UpdateAvailable' -and $preEval.WorkshopStale -and $preEval.WorkshopCacheMatchesGame) {
         $res.Success = $true; $res.Skipped = $true
         $res.Message = Pick-Lang $Ctx.Lang `
             "Обновление $($spec.name_ru) ещё не скачано клиентом Steam (кэш Workshop устарел). Обновите кэш в Steam или выберите GitHub." `
@@ -2876,13 +2919,13 @@ function Invoke-InstallOrUpdateMod {
     # Prepare source root
     $sourceRoot = ''
     $tempRoot   = ''
-    $sourceLabel = $Ctx.Source
+    $sourceLabel = $effectiveSource
     $versionTag  = ''
     [int64]$sourceTimeUpdated = 0
     $expectedSums = @{}
 
     try {
-        if ($Ctx.Source -eq 'workshop') {
+        if ($effectiveSource -eq 'workshop') {
             if (-not (Test-SpecHasWorkshopId $spec)) {
                 $res.Message = Pick-Lang $Ctx.Lang 'У мода нет Steam Workshop ID — выберите источник GitHub Releases.' 'Mod has no Steam Workshop ID — switch source to GitHub Releases.'
                 return $res
@@ -3752,6 +3795,9 @@ function Show-StatusDashboard {
     Write-ColorLine ("  " + (Pick-Lang $lang 'Workshop: ' 'Workshop: ') + $wsStr) 'DarkGray'
     Write-ColorLine ("  " + (Pick-Lang $lang 'Сейвы:    ' 'Saves:    ') + "$profStr  |  " + (Pick-Lang $lang "Бэкап сейвов: $bakStr" "Save backup: $bakStr")) 'DarkGray'
     Write-ColorLine ("  " + (Pick-Lang $lang 'Источник: ' 'Source:   ') + $srcStr + $(if ($Ctx.Offline) { '  [OFFLINE]' } else { '' })) 'White'
+    if ($Ctx.Source -eq 'workshop') {
+        Write-ColorLine ("            " + (Pick-Lang $lang 'DLL-моды (Mod Economy, Dirt Town Radio, Character Skins) в Workshop — guide-only; установка с GitHub Releases.' 'DLL mods (Mod Economy, Dirt Town Radio, Character Skins) on Workshop are guide-only; install from GitHub Releases.')) 'DarkYellow'
+    }
     Write-ColorLine '------------------------------------------------------------------------------' 'DarkCyan'
 
     $idx = 0
@@ -4015,6 +4061,12 @@ function Start-InteractiveMenu {
                 $Ctx.Source = if ($Ctx.Source -eq 'github') { 'workshop' } else { 'github' }
                 $Ctx.Config.source = $Ctx.Source
                 try { Save-AppConfig -StateDir $Ctx.Paths.StateDir -Config $Ctx.Config } catch {}
+                if ($Ctx.Source -eq 'workshop') {
+                    Write-ColorLine (Pick-Lang $lang `
+                        '  [i] Подсказка: DLL-моды (Mod Economy, Dirt Town Radio, Character Skins) в Steam Workshop работают как guide-only (только гайд) и устанавливаются с GitHub Releases.' `
+                        '  [i] Note: DLL mods (Mod Economy, Dirt Town Radio, Character Skins) on Steam Workshop are guide-only and are installed from GitHub Releases.') 'Yellow'
+                    Wait-KeyContinue $lang
+                }
                 [void](Invoke-RefreshAll $Ctx -Quiet)
             }
             '6' {

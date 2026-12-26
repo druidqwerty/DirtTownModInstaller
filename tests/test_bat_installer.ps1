@@ -1,5 +1,5 @@
 ﻿# ==============================================================================
-# Automated Test Suite for DirtTownModInstaller.bat (v2.0.0)
+# Automated Test Suite for DirtTownModInstaller.bat (v2.0.1)
 # Runs on Windows PowerShell 5.1+ AND PowerShell 7+
 # ==============================================================================
 
@@ -145,6 +145,109 @@ $betaEntry	}
     }
 }
 
+function New-ZipFromMap {
+    param([string]$ZipPath, [hashtable]$Entries, [string]$Prefix = '')
+    $fs = [System.IO.File]::Open($ZipPath, [System.IO.FileMode]::Create)
+    $za = New-Object System.IO.Compression.ZipArchive($fs, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($rel in $Entries.Keys) {
+            $entryName = if ($Prefix -ne '') { "$Prefix/$rel" } else { $rel }
+            $e = $za.CreateEntry($entryName, [System.IO.Compression.CompressionLevel]::Optimal)
+            $es = $e.Open()
+            $val = $Entries[$rel]
+            $bytes = if ($val -is [byte[]]) { $val } else { $script:Utf8NoBom.GetBytes([string]$val) }
+            $es.Write($bytes, 0, $bytes.Length)
+            $es.Dispose()
+        }
+    } finally {
+        $za.Dispose()
+        $fs.Dispose()
+    }
+}
+
+function Start-MockHttpServer {
+    param([hashtable]$Routes)
+    $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
+    $listener.Start()
+    $port = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port
+    $rs = [PowerShell]::Create()
+    [void]$rs.AddScript({
+        param($Listener, $RouteMap)
+        while ($true) {
+            $client = $null
+            try {
+                $client = $Listener.AcceptTcpClient()
+            } catch {
+                break
+            }
+            try {
+                $ns = $client.GetStream()
+                $ns.ReadTimeout = 5000
+                $ms = New-Object System.IO.MemoryStream
+                $buf = New-Object byte[] 1024
+                $headerText = ''
+                while ($true) {
+                    $n = $ns.Read($buf, 0, $buf.Length)
+                    if ($n -le 0) { break }
+                    $ms.Write($buf, 0, $n)
+                    $headerText = [System.Text.Encoding]::ASCII.GetString($ms.ToArray())
+                    if ($headerText.Contains("`r`n`r`n")) { break }
+                }
+                $firstLine = ($headerText -split "`r`n")[0]
+                $parts = $firstLine -split ' '
+                $reqPath = if ($parts.Length -ge 2) { $parts[1] } else { '/' }
+                if ($RouteMap.ContainsKey($reqPath)) {
+                    $body = [byte[]]$RouteMap[$reqPath]
+                    $hdr = "HTTP/1.1 200 OK`r`nContent-Type: application/octet-stream`r`nContent-Length: $($body.Length)`r`nConnection: close`r`n`r`n"
+                    $hb = [System.Text.Encoding]::ASCII.GetBytes($hdr)
+                    $ns.Write($hb, 0, $hb.Length)
+                    if ($body.Length -gt 0) { $ns.Write($body, 0, $body.Length) }
+                } else {
+                    $hdr = "HTTP/1.1 404 Not Found`r`nContent-Length: 0`r`nConnection: close`r`n`r`n"
+                    $hb = [System.Text.Encoding]::ASCII.GetBytes($hdr)
+                    $ns.Write($hb, 0, $hb.Length)
+                }
+                $ns.Flush()
+            } catch {
+            } finally {
+                if ($null -ne $client) { try { $client.Close() } catch {} }
+            }
+        }
+    }).AddArgument($listener).AddArgument($Routes)
+    $ah = $rs.BeginInvoke()
+    return @{ Port = $port; Listener = $listener; Runspace = $rs; AsyncHandle = $ah }
+}
+
+function Stop-MockHttpServer {
+    param($Server)
+    if ($null -eq $Server) { return }
+    try { $Server.Listener.Stop() } catch {}
+    try { [void]$Server.Runspace.EndInvoke($Server.AsyncHandle) } catch {}
+    try { $Server.Runspace.Dispose() } catch {}
+}
+
+function New-UnitCtx {
+    param($Sandbox, [string]$Source = 'github', [string]$Lang = 'en', [bool]$Offline = $false, [bool]$AllowForeign = $false, [bool]$BackupSaves = $true)
+    $paths = @{
+        SteamRoot = ''; GameDir = $Sandbox.GameDir; WorkshopDir = $Sandbox.WsDir; WorkshopAcf = $Sandbox.WsAcf
+        ProfileDir = $Sandbox.ProfDir; StateDir = $Sandbox.StateDir
+        GameDirValid = $false; HasDataPack = $false; WorkshopDirValid = $false
+        WorkshopAcfFound = $false; ProfileDirValid = $false; BranchInfo = $null
+    }
+    Update-ValidatedPaths $paths
+    $acf = @{ Valid = $false; AppId = 0; Installed = @{}; Details = @{} }
+    if ($paths.WorkshopAcfFound) {
+        try { $acf = Parse-AppWorkshopAcf ([System.IO.File]::ReadAllText($paths.WorkshopAcf, $script:Utf8NoBom)) } catch {}
+    }
+    return @{
+        ScriptPath = $script:BatPath; Lang = $Lang; Source = $Source; BackupSaves = $BackupSaves
+        Offline = $Offline; DryRun = $false; AllowForeign = $AllowForeign; ForceLocalNative = $false
+        ForceBranch = $false; SkipProcessCheck = $true; Paths = $paths; Config = @{}
+        Catalog = (Load-EmbeddedCatalog); State = (Load-InstalledState $Sandbox.StateDir)
+        Acf = $acf; SteamDetails = @{}; GitHubReleases = @{}; Evals = @()
+    }
+}
+
 function Run-TestCase {
     param([string]$Title, [scriptblock]$Body)
     try {
@@ -203,7 +306,7 @@ try {
 
         $rHelp = Invoke-BatCli $trickyBat @('--help', '--lang', 'en')
         Assert-Equal 0 $rHelp.ExitCode ("--help failed from tricky path: " + $rHelp.Combined)
-        Assert-True ($rHelp.StdOut -match 'Dirt Town Mod Installer v2\.0\.0') 'Help must print v2.0.0 header'
+        Assert-True ($rHelp.StdOut -match 'Dirt Town Mod Installer v2\.0\.1') 'Help must print v2.0.1 header'
 
         $rStat = Invoke-BatCli $trickyBat @('--status', '--offline', '--lang', 'ru', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $trickyState)
         Assert-Equal 0 $rStat.ExitCode ("--status failed from tricky path: " + $rStat.Combined)
@@ -231,10 +334,10 @@ try {
 
         # Verify DLL mod install is blocked on public branch without --force-branch
         $wsEco = Join-Path $sbPub.WsDir '3862247526'
-        Write-Utf8File (Join-Path $wsEco 'VERSION.dll') "MZ_BIN_dirttown_mod_economy.log_v1"
-        Write-Utf8File (Join-Path $wsEco 'mod_shop_prices.toml') "price = 100`n"
-        $rBlk = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'workshop', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sbPub.GameDir, '--workshop-dir', $sbPub.WsDir, '--profile-dir', $sbPub.ProfDir, '--state-dir', $sbPub.StateDir)
+        Write-Utf8File (Join-Path $wsEco 'README.txt') 'guide-only'
+        $rBlk = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'github', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sbPub.GameDir, '--workshop-dir', $sbPub.WsDir, '--profile-dir', $sbPub.ProfDir, '--state-dir', $sbPub.StateDir)
         Assert-True ($rBlk.ExitCode -ne 0) 'Install of DLL mod on public branch must be blocked without --force-branch'
+        Assert-True ($rBlk.StdOut -match 'staging4') 'Block message must reference staging4'
         Assert-True (-not [System.IO.File]::Exists((Join-Path $sbPub.GameDir 'VERSION.dll'))) 'Blocked install must not write VERSION.dll'
 
         # Verify broken dxgi v1.0.0 hash detector
@@ -252,32 +355,56 @@ try {
         Write-Utf8File $foreignPath 'FOREIGN_UNKNOWN_PROXY_DLL_BYTES_DO_NOT_TOUCH'
         $origHash = Get-Sha256Hex $foreignPath
 
-        $wsEco = Join-Path $sb.WsDir '3862247526'
-        Write-Utf8File (Join-Path $wsEco 'VERSION.dll') 'AUTHOR_MOD_ECONOMY_dirttown_mod_economy.log_PAYLOAD'
-        Write-Utf8File (Join-Path $wsEco 'mod_shop_prices.toml') "version = 1`n"
+        $srcDll = 'AUTHOR_MOD_ECONOMY_dirttown_mod_economy.log_PAYLOAD'
+        $srcToml = "version = 1`n"
+        $zipPath = Join-Path $sb.Root 'eco.zip'
+        New-ZipFromMap -ZipPath $zipPath -Entries @{ 'VERSION.dll' = $srcDll; 'mod_shop_prices.toml' = $srcToml } -Prefix 'DirtTownModEconomy-v1.0.0'
+        $zipBytes = [System.IO.File]::ReadAllBytes($zipPath)
+        $hDll = ([System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($script:Utf8NoBom.GetBytes($srcDll))) -replace '-', '').ToLowerInvariant()
+        $hZip = Get-Sha256Hex $zipPath
+        $sumBytes = $script:Utf8NoBom.GetBytes("$hZip  eco.zip`n$hDll  VERSION.dll`n")
 
-        # Blocked install
-        $r1 = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'workshop', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
-        Assert-True ($r1.ExitCode -ne 0) 'Foreign DLL install must fail without --allow-foreign'
-        Assert-Equal $origHash (Get-Sha256Hex $foreignPath) 'Foreign DLL must remain byte-identical after blocked install'
+        $srv = Start-MockHttpServer -Routes @{ '/eco.zip' = $zipBytes; '/SHA256SUMS.txt' = $sumBytes }
+        try {
+            $ghInfo = @{
+                Found = $true; Prerelease = $false; TagName = 'v1.0.0'; HtmlUrl = "http://127.0.0.1:$($srv.Port)/rel"
+                ZipAssetName = 'eco.zip'; ZipDownloadUrl = "http://127.0.0.1:$($srv.Port)/eco.zip"; BatDownloadUrl = ''
+                Sha256SumsUrl = "http://127.0.0.1:$($srv.Port)/SHA256SUMS.txt"; Sha256Sums = @{}
+            }
 
-        # Blocked uninstall
-        $rU = Invoke-BatCli $script:BatPath @('--uninstall', 'mod_economy', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
-        Assert-True ($rU.ExitCode -ne 0) 'Foreign DLL uninstall must fail without --allow-foreign'
-        Assert-Equal $origHash (Get-Sha256Hex $foreignPath) 'Foreign DLL must remain untouched after blocked uninstall'
+            # Blocked install
+            $ctx1 = New-UnitCtx -Sandbox $sb -Source 'github' -AllowForeign $false
+            $ctx1.GitHubReleases['mod_economy'] = $ghInfo
+            $r1 = Invoke-InstallOrUpdateMod -Ctx $ctx1 -ModId 'mod_economy' -Interactive $false
+            Assert-True (-not $r1.Success -and $r1.ForeignBlocked) 'Foreign DLL install must fail without --allow-foreign'
+            Assert-Equal $origHash (Get-Sha256Hex $foreignPath) 'Foreign DLL must remain byte-identical after blocked install'
 
-        # Allowed with --allow-foreign (and backed up!)
-        $r2 = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'workshop', '--offline', '--allow-foreign', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
-        Assert-Equal 0 $r2.ExitCode ("Install with --allow-foreign failed: " + $r2.Combined)
-        Assert-Equal (Get-Sha256Hex (Join-Path $wsEco 'VERSION.dll')) (Get-Sha256Hex $foreignPath) 'Mod DLL must be installed after --allow-foreign'
-        $baks = @(Get-BackupList $sb.StateDir)
-        Assert-True ($baks.Count -ge 1) 'Backup must be created before replacing foreign DLL'
+            # Blocked uninstall
+            $rU = Invoke-BatCli $script:BatPath @('--uninstall', 'mod_economy', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+            Assert-True ($rU.ExitCode -ne 0) 'Foreign DLL uninstall must fail without --allow-foreign'
+            Assert-Equal $origHash (Get-Sha256Hex $foreignPath) 'Foreign DLL must remain untouched after blocked uninstall'
+
+            # Allowed with --allow-foreign (and backed up!)
+            $ctx2 = New-UnitCtx -Sandbox $sb -Source 'github' -AllowForeign $true
+            $ctx2.GitHubReleases['mod_economy'] = @{
+                Found = $true; Prerelease = $false; TagName = 'v1.0.0'; HtmlUrl = "http://127.0.0.1:$($srv.Port)/rel"
+                ZipAssetName = 'eco.zip'; ZipDownloadUrl = "http://127.0.0.1:$($srv.Port)/eco.zip"; BatDownloadUrl = ''
+                Sha256SumsUrl = "http://127.0.0.1:$($srv.Port)/SHA256SUMS.txt"; Sha256Sums = @{}
+            }
+            $r2 = Invoke-InstallOrUpdateMod -Ctx $ctx2 -ModId 'mod_economy' -Interactive $false
+            Assert-True $r2.Success ("Install with --allow-foreign failed: " + $r2.Message)
+            Assert-Equal $hDll (Get-Sha256Hex $foreignPath) 'Mod DLL must be installed after --allow-foreign'
+            $baks = @(Get-BackupList $sb.StateDir)
+            Assert-True ($baks.Count -ge 1) 'Backup must be created before replacing foreign DLL'
+        } finally {
+            Stop-MockHttpServer $srv
+        }
     }
 
     # --------------------------------------------------------------------------
-    # Test 4: Local Workshop install + SHA256SUMS + protected configs + stale cache block
+    # Test 4: Local Workshop install (non-guide-only spec) + SHA256SUMS + protected configs + stale cache block
     # --------------------------------------------------------------------------
-    Run-TestCase '4. Workshop install + SHA256SUMS + protected configs + stale Workshop cache downgrade block' {
+    Run-TestCase '4. Workshop install (non-guide-only) + SHA256SUMS + protected configs + stale cache downgrade block' {
         $sb = New-SandboxEnv 't4_workshop' 'staging4'
         $wsEco = Join-Path $sb.WsDir '3862247526'
         Write-Utf8File (Join-Path $wsEco 'VERSION.dll') 'AUTHOR_V1_dirttown_mod_economy.log_BYTES'
@@ -291,10 +418,17 @@ try {
         $localHash = Get-Sha256Hex $localCfg
         $bakHash   = Get-Sha256Hex $bakCfg
 
+        $makeNonGuideCtx = {
+            $c = New-UnitCtx -Sandbox $sb -Source 'workshop' -Offline $true
+            $sp = Find-CatalogModById $c.Catalog 'mod_economy'
+            $sp.workshop_guide_only = $false
+            return $c
+        }
+
         # First test tampered SHA256SUMS.txt -> must fail!
         Write-Utf8File (Join-Path $wsEco 'SHA256SUMS.txt') "0000000000000000000000000000000000000000000000000000000000000000  VERSION.dll`n"
-        $rBad = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'workshop', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
-        Assert-True ($rBad.ExitCode -ne 0) 'Tampered SHA256SUMS.txt must abort install'
+        $rBad = Invoke-InstallOrUpdateMod -Ctx (& $makeNonGuideCtx) -ModId 'mod_economy' -Interactive $false
+        Assert-True (-not $rBad.Success) 'Tampered SHA256SUMS.txt must abort install'
         Assert-True (-not [System.IO.File]::Exists((Join-Path $sb.GameDir 'VERSION.dll'))) 'Failed SHA256 check must not write files'
 
         # Valid SHA256SUMS.txt (with LF-normalized hash for text config!)
@@ -327,8 +461,8 @@ try {
 "@
         Write-Utf8File $sb.WsAcf $acfText
 
-        $rOk = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'workshop', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
-        Assert-Equal 0 $rOk.ExitCode ("Valid Workshop install failed: " + $rOk.Combined)
+        $rOk = Invoke-InstallOrUpdateMod -Ctx (& $makeNonGuideCtx) -ModId 'mod_economy' -Interactive $false
+        Assert-True $rOk.Success ("Valid Workshop install failed: " + $rOk.Message)
         Assert-Equal $hDll (Get-Sha256Hex (Join-Path $sb.GameDir 'VERSION.dll')) 'Installed VERSION.dll must match SHA256'
         Assert-Equal $localHash (Get-Sha256Hex $localCfg) 'mod_shop_prices.local.toml must be preserved'
         Assert-Equal $bakHash (Get-Sha256Hex $bakCfg) 'mod_shop_prices.toml.bak must be preserved'
@@ -342,9 +476,9 @@ try {
         $state.mods['mod_economy'].files['VERSION.dll'].sha256 = $v2Hash
         Save-InstalledState $sb.StateDir $state
 
-        $rStale = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'workshop', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
-        Assert-Equal 0 $rStale.ExitCode 'Stale Workshop downgrade skip should exit cleanly (skipped)'
-        Assert-True ($rStale.StdOut -match 'Downgrade blocked') 'Output must explain stale Workshop downgrade was blocked'
+        $rStale = Invoke-InstallOrUpdateMod -Ctx (& $makeNonGuideCtx) -ModId 'mod_economy' -Interactive $false
+        Assert-True ($rStale.Success -and $rStale.Skipped) 'Stale Workshop downgrade skip should succeed cleanly (skipped)'
+        Assert-True ($rStale.Message -match 'Downgrade blocked') 'Output must explain stale Workshop downgrade was blocked'
         Assert-Equal $v2Hash (Get-Sha256Hex (Join-Path $sb.GameDir 'VERSION.dll')) 'Newer VERSION.dll MUST NOT be downgraded by stale Workshop cache'
     }
 
@@ -471,13 +605,28 @@ try {
     # --------------------------------------------------------------------------
     Run-TestCase '7. Uninstall with nested directory pruning + protected config preservation' {
         $sb = New-SandboxEnv 't7_uninstall' 'staging4'
-        $wsSkins = Join-Path $sb.WsDir '3862873969'
-        Write-Utf8File (Join-Path $wsSkins 'dxgi.dll') 'AUTHOR_SKINS_character_skins_config.toml_avatar/dtskins/'
-        Write-Utf8File (Join-Path $wsSkins 'character_skins\skins.toml') "version = '1.0.1'`n"
-        Write-Utf8File (Join-Path $wsSkins 'character_skins\meshes\sub\deep\head_01.skin') 'DIGS_SKIN_DATA'
-
-        $rIn = Invoke-BatCli $script:BatPath @('--install', 'character_skins', '--source', 'workshop', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
-        Assert-Equal 0 $rIn.ExitCode ("Install character_skins failed: " + $rIn.Combined)
+        $zipPath = Join-Path $sb.Root 'skins.zip'
+        New-ZipFromMap -ZipPath $zipPath -Entries @{
+            'dxgi.dll' = 'AUTHOR_SKINS_character_skins_config.toml_avatar/dtskins/'
+            'character_skins/skins.toml' = "version = '1.0.1'`n"
+            'character_skins/meshes/sub/deep/head_01.skin' = 'DIGS_SKIN_DATA'
+        } -Prefix 'DirtTownCharacterSkins-v1.0.1'
+        $zipBytes = [System.IO.File]::ReadAllBytes($zipPath)
+        $hZip = Get-Sha256Hex $zipPath
+        $sumBytes = $script:Utf8NoBom.GetBytes("$hZip  skins.zip`n")
+        $srv = Start-MockHttpServer -Routes @{ '/skins.zip' = $zipBytes; '/SHA256SUMS.txt' = $sumBytes }
+        try {
+            $ctx = New-UnitCtx -Sandbox $sb -Source 'github'
+            $ctx.GitHubReleases['character_skins'] = @{
+                Found = $true; Prerelease = $false; TagName = 'v1.0.1'; HtmlUrl = "http://127.0.0.1:$($srv.Port)/rel"
+                ZipAssetName = 'skins.zip'; ZipDownloadUrl = "http://127.0.0.1:$($srv.Port)/skins.zip"; BatDownloadUrl = ''
+                Sha256SumsUrl = "http://127.0.0.1:$($srv.Port)/SHA256SUMS.txt"; Sha256Sums = @{}
+            }
+            $rIn = Invoke-InstallOrUpdateMod -Ctx $ctx -ModId 'character_skins' -Interactive $false
+            Assert-True $rIn.Success ("Install character_skins failed: " + $rIn.Message)
+        } finally {
+            Stop-MockHttpServer $srv
+        }
 
         # User personal config & log
         $userCfg = Join-Path $sb.GameDir 'character_skins_config.toml'
@@ -504,12 +653,27 @@ try {
         $v1Hash = Get-Sha256Hex $dllPath
         $origSaveHash = Get-Sha256Hex $savPath
 
-        $wsEco = Join-Path $sb.WsDir '3862247526'
-        Write-Utf8File (Join-Path $wsEco 'VERSION.dll') 'AUTHOR_V2_NEW_dirttown_mod_economy.log_CONTENT'
-        Write-Utf8File (Join-Path $wsEco 'mod_shop_prices.toml') "v = 2`n"
-
-        $rUp = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'workshop', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
-        Assert-Equal 0 $rUp.ExitCode ("Update mod_economy failed: " + $rUp.Combined)
+        $zipPath = Join-Path $sb.Root 'eco_v2.zip'
+        New-ZipFromMap -ZipPath $zipPath -Entries @{
+            'VERSION.dll' = 'AUTHOR_V2_NEW_dirttown_mod_economy.log_CONTENT'
+            'mod_shop_prices.toml' = "v = 2`n"
+        } -Prefix 'DirtTownModEconomy-v2.0.0'
+        $zipBytes = [System.IO.File]::ReadAllBytes($zipPath)
+        $hZip = Get-Sha256Hex $zipPath
+        $sumBytes = $script:Utf8NoBom.GetBytes("$hZip  eco_v2.zip`n")
+        $srv = Start-MockHttpServer -Routes @{ '/eco_v2.zip' = $zipBytes; '/SHA256SUMS.txt' = $sumBytes }
+        try {
+            $ctx = New-UnitCtx -Sandbox $sb -Source 'github' -BackupSaves $true
+            $ctx.GitHubReleases['mod_economy'] = @{
+                Found = $true; Prerelease = $false; TagName = 'v2.0.0'; HtmlUrl = "http://127.0.0.1:$($srv.Port)/rel"
+                ZipAssetName = 'eco_v2.zip'; ZipDownloadUrl = "http://127.0.0.1:$($srv.Port)/eco_v2.zip"; BatDownloadUrl = ''
+                Sha256SumsUrl = "http://127.0.0.1:$($srv.Port)/SHA256SUMS.txt"; Sha256Sums = @{}
+            }
+            $rUp = Invoke-InstallOrUpdateMod -Ctx $ctx -ModId 'mod_economy' -Interactive $false
+            Assert-True $rUp.Success ("Update mod_economy failed: " + $rUp.Message)
+        } finally {
+            Stop-MockHttpServer $srv
+        }
         $baks = @(Get-BackupList $sb.StateDir)
         Assert-True ($baks.Count -ge 1) 'Backup manifest must exist'
         $bakId = $baks[0].id
@@ -754,10 +918,10 @@ try {
         Assert-Equal 0 $rDiag.ExitCode 'Diagnose on pending branch should exit 0'
         Assert-True ($rDiag.StdOut -match 'download is not finished yet') 'Diagnose must warn about unfinished staging4 download'
 
+        # Verify DLL mod install is blocked when staging4 switch is still pending
         $wsEco = Join-Path $sb.WsDir '3862247526'
-        Write-Utf8File (Join-Path $wsEco 'VERSION.dll') 'AUTHOR_dirttown_mod_economy.log_PAYLOAD'
-        Write-Utf8File (Join-Path $wsEco 'mod_shop_prices.toml') "a = 1`n"
-        $rBlk = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'workshop', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+        Write-Utf8File (Join-Path $wsEco 'README.txt') 'guide-only'
+        $rBlk = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'github', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
         Assert-True ($rBlk.ExitCode -ne 0) 'DLL install MUST be blocked when staging4 switch is still pending'
         Assert-True ($rBlk.StdOut -match 'download is not finished yet') 'Block message must explain pending staging4 switch'
     }
@@ -767,12 +931,9 @@ try {
     # --------------------------------------------------------------------------
     Run-TestCase '13. Batch --install all & interactive [1]->[A] cleanly skip Steam-subscribed g350d_pack' {
         $sb = New-SandboxEnv 't13_batch_all' 'staging4'
-        Write-Utf8File (Join-Path $sb.WsDir '3862247526\VERSION.dll') 'ECO_dirttown_mod_economy.log_DATA'
-        Write-Utf8File (Join-Path $sb.WsDir '3862247526\mod_shop_prices.toml') "a = 1`n"
-        Write-Utf8File (Join-Path $sb.WsDir '3862616563\WINMM.dll') 'RADIO_radio_native.log_DATA'
-        Write-Utf8File (Join-Path $sb.WsDir '3862616563\DirtRadio.exe') 'RADIO_DirtTownRadio_DATA'
-        Write-Utf8File (Join-Path $sb.WsDir '3862873969\dxgi.dll') 'SKINS_character_skins_config.toml_DATA'
-        Write-Utf8File (Join-Path $sb.WsDir '3862873969\character_skins\skins.toml') "v = 1`n"
+        Write-Utf8File (Join-Path $sb.WsDir '3862247526\README.txt') 'guide-only'
+        Write-Utf8File (Join-Path $sb.WsDir '3862616563\README.txt') 'guide-only'
+        Write-Utf8File (Join-Path $sb.WsDir '3862873969\README.txt') 'guide-only'
         Write-Utf8File (Join-Path $sb.WsDir '3862313240\mod.toml') "id = 'dq_g350d_45'`n"
         $acfText = @"
 "AppWorkshop"
@@ -791,9 +952,13 @@ try {
 "@
         Write-Utf8File $sb.WsAcf $acfText
 
-        # 13a. CLI --install all --source workshop -> installs 3 DLL mods, skips g350d_pack cleanly, exit 0
+        # 13a. CLI --install all --source workshop -> reports guide-only for 3 DLL mods (no Missing required file), skips g350d_pack cleanly
         $rAllWs = Invoke-BatCli $script:BatPath @('--install', 'all', '--source', 'workshop', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
-        Assert-Equal 0 $rAllWs.ExitCode ("--install all --source workshop must exit 0: " + $rAllWs.Combined)
+        Assert-True ($rAllWs.ExitCode -ne 0) '--install all --source workshop must report failure for guide-only DLL mods'
+        Assert-True ($rAllWs.StdOut -match '\[mod_economy\].*text-only guide') 'mod_economy must explain guide-only Workshop'
+        Assert-True ($rAllWs.StdOut -match '\[dirt_radio\].*text-only guide') 'dirt_radio must explain guide-only Workshop'
+        Assert-True ($rAllWs.StdOut -match '\[character_skins\].*text-only guide') 'character_skins must explain guide-only Workshop'
+        Assert-True (-not ($rAllWs.StdOut -match 'Missing required file')) 'Must NOT emit Missing required file for guide-only mods'
         Assert-True ($rAllWs.StdOut -match '\[g350d_pack\].*already managed by Steam Workshop') 'g350d_pack must be skipped with clear note'
         Assert-True (-not [System.IO.Directory]::Exists((Join-Path $sb.ProfDir 'mods\dq_g350d_45'))) 'Batch install must NOT create duplicate mods\dq_g350d_45'
 
@@ -823,6 +988,115 @@ try {
             Assert-True (-not ($r.Combined -match '\[FATAL\]')) ("EOF after '$($inputSeq.Trim())' must NOT print [FATAL]: " + $r.Combined)
             Assert-True (-not ($r.Combined -match 'null-valued expression')) ("EOF after '$($inputSeq.Trim())' must NOT hit null-ref crash: " + $r.Combined)
         }
+    }
+
+    # --------------------------------------------------------------------------
+    # Test 16: Guide-only Steam Workshop compatibility (v2.0.1)
+    # --------------------------------------------------------------------------
+    Run-TestCase '16. Guide-only Steam Workshop (catalog flags, legacy merge, status, CLI & interactive guard)' {
+        # 16a. Catalog flags parity between catalog.json and embedded catalog
+        $diskCatalogText = [System.IO.File]::ReadAllText((Join-Path $script:RepoRoot 'catalog.json'), $script:Utf8NoBom)
+        $diskCat = ConvertFrom-Json -InputObject $diskCatalogText
+        $embCat  = Load-EmbeddedCatalog
+        $expectedGuide = @{
+            'mod_economy'     = $true
+            'dirt_radio'      = $true
+            'character_skins' = $true
+            'g350d_pack'      = $false
+            'mod_installer'   = $false
+        }
+        foreach ($mid in $expectedGuide.Keys) {
+            $want = $expectedGuide[$mid]
+            $dm = $diskCat.mods | Where-Object { $_.id -eq $mid } | Select-Object -First 1
+            Assert-True ($null -ne $dm) "catalog.json missing $mid"
+            Assert-Equal $want ([bool]$dm.workshop_guide_only) "catalog.json workshop_guide_only mismatch for $mid"
+            $em = Find-CatalogModById $embCat $mid
+            Assert-True ($null -ne $em) "Embedded catalog missing $mid"
+            Assert-Equal $want ([bool]$em.workshop_guide_only) "Embedded catalog workshop_guide_only mismatch for $mid"
+        }
+
+        # 16b. Legacy remote catalog JSON without workshop_guide_only safely defaults to $false for new mods,
+        # preserves embedded $true for existing guide-only mods when omitted, and respects explicit values
+        $mergeCat = Load-EmbeddedCatalog
+        $legacyJson = '{"author_steam_id64":"76561198068633311","app_id":5275590,"mods":[{"id":"mod_economy","workshop_id":"3862247526","github_repo":"druidqwerty/DirtTownModEconomy","files":["VERSION.dll","mod_shop_prices.toml"]},{"id":"legacy_mod","workshop_id":"111"},{"id":"explicit_guide","workshop_id":"222","workshop_guide_only":true}]}'
+        Assert-True (Merge-RemoteCatalog $mergeCat $legacyJson) 'Merge-RemoteCatalog should accept valid author JSON'
+        Assert-Equal $true  ([bool](Find-CatalogModById $mergeCat 'mod_economy').workshop_guide_only) 'Existing embedded workshop_guide_only=true must survive legacy remote JSON without that field'
+        Assert-Equal $false ([bool](Find-CatalogModById $mergeCat 'legacy_mod').workshop_guide_only) 'Missing workshop_guide_only on new mod must default to $false'
+        Assert-Equal $true  ([bool](Find-CatalogModById $mergeCat 'explicit_guide').workshop_guide_only) 'Explicit workshop_guide_only=true must be preserved'
+
+        # 16c. Guide-only Workshop folder (README.txt only, no VERSION.dll) with stale ACF timestamps
+        $sb = New-SandboxEnv 't16_guide_only' 'staging4'
+        $wsEco = Join-Path $sb.WsDir '3862247526'
+        Write-Utf8File (Join-Path $wsEco 'README.txt') "Guide-only Steam Workshop item. Download from GitHub Releases.`n"
+        $acfText = @"
+"AppWorkshop"
+{
+	"appid"		"5275590"
+	"WorkshopItemsInstalled"
+	{
+		"3862247526"
+		{
+			"size"		"120"
+			"timeupdated"		"1700000000"
+			"manifest"		"123"
+		}
+	}
+	"WorkshopItemDetails"
+	{
+		"3862247526"
+		{
+			"timeupdated"		"1700000000"
+			"latest_timeupdated"		"1799000000"
+		}
+	}
+}
+"@
+        Write-Utf8File $sb.WsAcf $acfText
+
+        # Installed mod_economy in game dir -> must stay 'Установлен (актуален)' & show 'WS 3862247526 (гайд)', never stale
+        Write-Utf8File (Join-Path $sb.GameDir 'VERSION.dll') 'ECO_v1_dirttown_mod_economy.log_BYTES'
+        Write-Utf8File (Join-Path $sb.GameDir 'mod_shop_prices.toml') "a = 1`n"
+
+        $rStatRu = Invoke-BatCli $script:BatPath @('--status', '--offline', '--lang', 'ru', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+        Assert-Equal 0 $rStatRu.ExitCode ("--status --lang ru failed: " + $rStatRu.Combined)
+        Assert-True ($rStatRu.StdOut -match 'WS 3862247526 \(гайд\)') ("Expected 'WS 3862247526 (гайд)' in status output: " + $rStatRu.StdOut)
+        Assert-True ($rStatRu.StdOut -match '\[mod_economy\][\s\S]{0,160}Установлен \(актуален\)') ("mod_economy must remain 'Установлен (актуален)': " + $rStatRu.StdOut)
+
+        $rStatRuWs = Invoke-BatCli $script:BatPath @('--status', '--offline', '--source', 'workshop', '--lang', 'ru', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+        Assert-Equal 0 $rStatRuWs.ExitCode '--status --source workshop --lang ru failed'
+        Assert-True ($rStatRuWs.StdOut -match 'WS 3862247526 \(гайд\)') 'Workshop-source status must show (гайд)'
+        Assert-True ($rStatRuWs.StdOut -match '\[mod_economy\][\s\S]{0,160}Установлен \(актуален\)') 'Workshop-source status must keep Установлен (актуален)'
+
+        # Unit check: WorkshopStale must be $false, AvailableVersionLabel prefers GH <TagName> even when Source='workshop'
+        $ctxEval = New-UnitCtx -Sandbox $sb -Source 'workshop' -Lang 'ru' -Offline $true
+        $ctxEval.GitHubReleases['mod_economy'] = @{ Found = $true; TagName = 'v1.9.9'; ZipDownloadUrl = 'https://example.invalid/eco.zip'; Sha256Sums = @{} }
+        $evEco = Invoke-EvaluateSingleMod $ctxEval (Find-CatalogModById $ctxEval.Catalog 'mod_economy')
+        Assert-True (-not $evEco.WorkshopStale) 'Guide-only mod must NEVER set WorkshopStale'
+        Assert-Equal 'WS 3862247526 (гайд)' $evEco.WorkshopLabel 'WorkshopLabel must show (гайд)'
+        Assert-Equal 'GH v1.9.9' $evEco.AvailableVersionLabel 'AvailableVersionLabel must prefer GH tag even under workshop source'
+
+        # 16d. Not installed -> warning in status, crystal-clear CLI error (no Missing required file), clean interactive cancel
+        [System.IO.File]::Delete((Join-Path $sb.GameDir 'VERSION.dll'))
+        [System.IO.File]::Delete((Join-Path $sb.GameDir 'mod_shop_prices.toml'))
+
+        $rMissStat = Invoke-BatCli $script:BatPath @('--status', '--offline', '--source', 'workshop', '--lang', 'ru', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+        Assert-Equal 0 $rMissStat.ExitCode 'Status for missing guide-only mod should exit 0'
+        Assert-True ($rMissStat.StdOut -match 'текстовый гайд' -and $rMissStat.StdOut -match 'GitHub Releases') 'Status must warn that guide-only mod installs from GitHub Releases'
+
+        $rInstRu = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'workshop', '--offline', '--lang', 'ru', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+        Assert-True ($rInstRu.ExitCode -ne 0) 'Guide-only Workshop CLI install (ru) must return non-zero'
+        Assert-True ($rInstRu.StdOut -match 'текстовый гайд' -and $rInstRu.StdOut -match '--source github') ("Expected RU guide-only message, got: " + $rInstRu.StdOut)
+        Assert-True (-not ($rInstRu.StdOut -match 'отсутствует обязательный файл|Missing required file')) 'Must NOT emit Missing required file error'
+
+        $rInstEn = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'workshop', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+        Assert-True ($rInstEn.ExitCode -ne 0) 'Guide-only Workshop CLI install (en) must return non-zero'
+        Assert-True ($rInstEn.StdOut -match 'text-only guide' -and $rInstEn.StdOut -match '--source github') ("Expected EN guide-only message, got: " + $rInstEn.StdOut)
+        Assert-True (-not ($rInstEn.StdOut -match 'Missing required file')) 'Must NOT emit Missing required file error (en)'
+
+        $rInt = Invoke-BatCli $script:BatPath @('--source', 'workshop', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir) -StdInText "1`n1`nn`n0`n"
+        Assert-Equal 0 $rInt.ExitCode ("Interactive guide-only cancel must exit 0: " + $rInt.Combined)
+        Assert-True ($rInt.StdOut -match 'text-only guide' -and $rInt.StdOut -match 'GitHub Releases') 'Interactive guide-only prompt must explain GitHub Releases'
+        Assert-True (-not ($rInt.Combined -match '\[FATAL\]')) 'Interactive guide-only cancel must never hit [FATAL]'
     }
 } finally {
     if ([System.IO.Directory]::Exists($script:SandboxRoot)) {
