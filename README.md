@@ -4,49 +4,47 @@ Free and open source. The code is written by an AI; the direction, the testing a
 
 # Dirt Town Mod Installer (`druidqwerty`)
 
-**v1.0.0 · Dirt Town (`AppID 5275590`) · Standalone Native Win32 x64** — [Русский](#русский)
+**v2.0.0 · Dirt Town (`AppID 5275590`) · Plain-Text Single-File `.bat` (Zero `.exe`)** — [Русский](#русский)
 
 ## English
 
-A single-file native Windows installer and mod manager exclusively for **druidqwerty**'s (`SteamID64 76561198068633311`) mods for **Dirt Town**. Built in C++20 with static MSVC runtime (`/MT`) and native Win32 UI — no .NET, Python, or WebView2 required.
+A single-file, 100% readable, plain-text Windows batch installer and launch rescue tool (`DirtTownModInstaller.bat`) built exclusively for **druidqwerty**'s (`SteamID64 76561198068633311`) mods for **Dirt Town**. Works out of the box on stock Windows 10 and Windows 11 (Windows PowerShell 5.1+) with **zero `.exe` binaries**, zero obfuscation, and zero third-party runtimes.
+
+> **Why GitHub Releases (not Steam Workshop)?** Dirt Town's Steam Workshop rules prohibit DLLs, `.exe` executables, installers, and OS scripts, so `DirtTownModInstaller.bat` is distributed directly via [GitHub Releases](https://github.com/druidqwerty/DirtTownModInstaller/releases/latest) where every single line of code can be inspected in Notepad before running.
 
 ### What It Manages (Strictly Author's Mods Only)
-- **[Dirt Town: Mod Economy (`3862247526`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3862247526)** (`VERSION.dll` + `mod_shop_prices.toml`) — preserves `mod_shop_prices.local.toml`, `.bak`, and player ledger.
-- **[Dirt Town Radio (`3862616563`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3862616563)** (`WINMM.dll` + `DirtRadio.exe` updated strictly as a pair) — checks `.NET 8 Desktop Runtime` and `WebView2 Runtime`, preserves `%LOCALAPPDATA%\DirtTownRadio\*`.
-- **[Dirt Town: Character Skins Pack (`3862873969`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3862873969)** (`dxgi.dll` + `character_skins/`, 20 3D outfits + F8 Wardrobe) — preserves `character_skins_config.toml`.
-- **[Mercedes-Benz G 350 d | Station Wagon 4.5 Pack (`3862313240`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240)** (native Format 2 mod) — detects Steam Workshop auto-management, warns about duplicate local copies in `mods\dq_g350d_45` without ever deleting them automatically, or installs locally from GitHub Releases if unsubscribed.
+- **[Dirt Town: Mod Economy (`3862247526`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3862247526)** ([GitHub](https://github.com/druidqwerty/DirtTownModEconomy)) — `VERSION.dll` + `mod_shop_prices.toml`, preserves `mod_shop_prices.local.toml`, `.bak`, and logs.
+- **[Dirt Town Radio (`3862616563`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3862616563)** ([GitHub](https://github.com/druidqwerty/DirtTownRadio)) — `WINMM.dll` + `DirtRadio.exe` updated strictly as a pair, checks `.NET 8 Desktop Runtime x64` and `WebView2 Runtime`, preserves `%LOCALAPPDATA%\DirtTownRadio\*`.
+- **[Dirt Town: Character Skins Pack (`3862873969`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3862873969)** ([GitHub](https://github.com/druidqwerty/DirtTownCharacterSkins)) — `dxgi.dll` + `character_skins/` (20 3D outfits + F8 Wardrobe), detects broken `dxgi.dll v1.0.0`, preserves `character_skins_config.toml`.
+- **[Mercedes-Benz G 350 d | Station Wagon 4.5 Pack (`3862313240`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240)** ([GitHub](https://github.com/druidqwerty/DirtTownG350d)) — native Format 2 mod; detects Steam Workshop auto-management, blocks accidental duplicate `mods\dq_g350d_45` installs while subscribed (even from GitHub), and never deletes an existing local copy automatically.
 - **Auto-discovery of future author mods** via public Steam Workshop API with strict `creator == 76561198068633311` and `consumer_app_id == 5275590` verification (foreign subscribed items are never listed or touched), plus full offline resilience via embedded `catalog.json`.
 
 ### Key Features & Safety Guarantees
-- **Auto-detection with manual fallback:** finds Steam, Workshop (`5275590`), Dirt Town (`dirttown.exe`), and profile/saves (`%APPDATA%\Dirt Town\<account_id>`) automatically; supports manual folder pickers.
-- **Dual install source:** installs directly from local Steam Workshop folders (primary) or downloads verified CI releases from GitHub Releases (alternative).
-- **Automatic backup before every install, update, or uninstall** in `%LOCALAPPDATA%\DirtTownModInstaller\backups\` (affected game files + optional `saves/` and `player/` backup with SHA-256 manifest).
-- **One-click byte-exact Rollback** with pre- and post-restore SHA-256 verification and automatic rollback on copy failure.
-- **Foreign file protection:** refuses to silently overwrite or delete unrecognized `VERSION.dll` / `WINMM.dll` / `dxgi.dll` loaders, and refuses to modify files while `dirttown.exe` or `DirtRadio.exe` is running.
-- **Stale Steam Workshop cache protection:** never downgrades newer installed game files to an outdated local Workshop cache.
-- **Zero-trust ZIP extraction:** verifies `SHA256SUMS.txt`, checks CRC32, and blocks Zip Slip (`../`) paths.
+- **Auto-detection & `staging4` branch guard:** automatically finds Steam, Dirt Town (`dirttown.exe` + `data.pack`), `appmanifest_5275590.acf` (`BetaKey == "staging4"` + `buildid`), Workshop (`5275590`), and saves (`%APPDATA%\Dirt Town\<account_id>`). Prominently warns if Dirt Town is not on Steam beta branch `staging4` before installing DLL mods.
+- **Dual install source:** defaults to **GitHub Releases** (always latest CI-attested builds with `SHA256SUMS.txt`), with optional switch `[5]` to **Local Steam Workshop**.
+- **Diagnose & Repair Launch (`[3]`):** checks `staging4`, running processes, installed DLLs (including broken `dxgi.dll v1.0.0` detection), duplicate `mods\dq_g350d_45`, and `.NET 8` / `WebView2`. Offers **Safe Clean** (backup + remove all mod DLLs to restore 100% vanilla launch), **Update broken/outdated mods from GitHub**, or **Rollback last backup**.
+- **Automatic SHA-256 backups & byte-exact Rollback (`[4]`):** backs up affected game files and optional `saves/` + `player/` to `%LOCALAPPDATA%\DirtTownModInstaller\backups\` before every operation, verifies SHA-256 before and after restore, and triggers automatic rollback on copy failure.
+- **Strict protections:** refuses to run while `dirttown.exe` or `DirtRadio.exe` is running, refuses to overwrite/delete unrecognized foreign DLLs, blocks stale Steam Workshop cache downgrades, blocks Zip-Slip (`../` or rooted paths) during ZIP extraction, and works from any folder path (including spaces, Cyrillic, `&`, `'`, `()`, `%`).
+- **Interactive RU/EN menu + full CLI:** auto-detects Windows UI language (`[L]` toggles RU/EN anytime), never installs everything silently without your selection.
 
 ### How to Use
-1. **Option 1 (Steam Workshop):** Subscribe to [Dirt Town Mod Installer (`3862873015`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3862873015), open `...\Steam\steamapps\workshop\content\5275590\3862873015\`, and run **`DirtTownModInstaller.exe`**.
-2. **Option 2 (GitHub Releases):** Download **`DirtTownModInstaller.exe`** (or the `.zip`) from [GitHub Releases](https://github.com/druidqwerty/DirtTownModInstaller/releases/latest) and run it from any folder.
-
-### Security & Transparency
-- Standalone unsigned Win32 executable (~840 KiB, static C++20, zero obfuscation, zero telemetry) depending only on standard Windows DLLs (`KERNEL32`, `USER32`, `GDI32`, `COMCTL32`, `UxTheme`, `SHELL32`, `ADVAPI32`, `ole32`, `WINHTTP`, `bcrypt`).
-- Windows SmartScreen or some antivirus engines may show a warning for unsigned open-source `.exe` tools; every release is publicly built on GitHub Actions with `SHA256SUMS.txt` and cryptographic **SLSA Build Provenance** (`actions/attest-build-provenance@v2`).
+1. Download **`DirtTownModInstaller.bat`** (or the `.zip`) from [GitHub Releases](https://github.com/druidqwerty/DirtTownModInstaller/releases/latest).
+2. Optional: open `DirtTownModInstaller.bat` in Notepad to inspect the plain-text code.
+3. Double-click **`DirtTownModInstaller.bat`** from any folder and follow the interactive menu.
 
 ### CLI Mode (Automation / Scripting)
-```powershell
-DirtTownModInstaller.exe --cli --status [--offline]
-DirtTownModInstaller.exe --cli --install character_skins [--source workshop|github] [--dry-run]
-DirtTownModInstaller.exe --cli --uninstall character_skins
-DirtTownModInstaller.exe --cli --rollback <backup_dir> [--restore-saves]
+```bat
+DirtTownModInstaller.bat --status [--offline] [--lang en|ru]
+DirtTownModInstaller.bat --diagnose
+DirtTownModInstaller.bat --repair-clean
+DirtTownModInstaller.bat --install character_skins [--source github|workshop] [--dry-run]
+DirtTownModInstaller.bat --uninstall character_skins
+DirtTownModInstaller.bat --rollback <backup_id_or_path> [--restore-saves]
 ```
 
-### Build from Source
+### Run Automated Tests
 ```powershell
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --test-dir build --output-on-failure
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\test_bat_installer.ps1
 ```
 
 Copyright (c) 2026 druidqwerty. MIT License.
@@ -57,30 +55,28 @@ Copyright (c) 2026 druidqwerty. MIT License.
 
 Бесплатно, исходники открыты. Код пишет нейросеть, а с меня — постановка задач, тесты и время. Если мод сделал игру лучше: [поддержать на Boosty](https://boosty.to/lrgpp).
 
-Автономный единый `.exe`-установщик и менеджер модов **druidqwerty** (`SteamID64 76561198068633311`) для **Dirt Town**. Написан на C++20 со статическим рантаймом (`/MT`) и нативным интерфейсом Win32 — не требует установки .NET, Python или WebView2.
+Однофайловый, полностью читаемый текстовый `.bat`-установщик и инструмент восстановления запуска (`DirtTownModInstaller.bat`), созданный строго для модов **druidqwerty** (`SteamID64 76561198068633311`) для **Dirt Town**. Работает на штатной Windows 10 и Windows 11 (Windows PowerShell 5.1+) — **без `.exe`-файлов**, без обфускации и без сторонних зависимостей.
+
+> **Почему GitHub Releases (а не Steam Workshop)?** Правила Steam Workshop Dirt Town запрещают DLL, `.exe`, установщики и системные скрипты, поэтому `DirtTownModInstaller.bat` распространяется напрямую через [GitHub Releases](https://github.com/druidqwerty/DirtTownModInstaller/releases/latest) — файл можно открыть в Блокноте и проверить каждую строку перед запуском.
 
 ### Какие моды поддерживаются (строго только моды автора)
-- **[Экономика модов / Mod Economy (`3862247526`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3862247526)** (`VERSION.dll` + `mod_shop_prices.toml`) — сохраняет личный `mod_shop_prices.local.toml`, `.bak` и реестр покупок.
-- **[Радио Dirt Town / Dirt Town Radio (`3862616563`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3862616563)** (`WINMM.dll` + `DirtRadio.exe` обновляются строго парой) — проверяет `.NET 8 Desktop Runtime` и `WebView2 Runtime`, не трогает `%LOCALAPPDATA%\DirtTownRadio\*`.
-- **[Набор скинов персонажей (`3862873969`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3862873969)** (`dxgi.dll` + `character_skins/`, 20 3D-образов + Гардероб по F8) — сохраняет `character_skins_config.toml`.
-- **[Mercedes-Benz G 350 d | Пак Station Wagon 4.5 (`3862313240`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240)** (нативный мод формата 2) — распознаёт автоматическую загрузку через Steam Workshop, мягко предупреждает при наличии локальной копии `mods\dq_g350d_45` (никогда не удаляет её сам), а без подписки умеет установить с GitHub.
-- **Автообнаружение будущих модов автора** со строгой проверкой `creator == 76561198068633311` и `consumer_app_id == 5275590` (чужие подписки Workshop никогда не показываются и не затрагиваются). Полная работа без интернета за счёт встроенного `catalog.json`.
+- **[Экономика модов / Mod Economy (`3862247526`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3862247526)** ([GitHub](https://github.com/druidqwerty/DirtTownModEconomy)) — `VERSION.dll` + `mod_shop_prices.toml`, сохраняет личный `mod_shop_prices.local.toml`, `.bak` и логи.
+- **[Радио Dirt Town / Dirt Town Radio (`3862616563`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3862616563)** ([GitHub](https://github.com/druidqwerty/DirtTownRadio)) — `WINMM.dll` + `DirtRadio.exe` (обновляются строго парой), проверяет `.NET 8 Desktop Runtime x64` и `WebView2 Runtime`, не трогает `%LOCALAPPDATA%\DirtTownRadio\*`.
+- **[Набор скинов персонажей (`3862873969`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3862873969)** ([GitHub](https://github.com/druidqwerty/DirtTownCharacterSkins)) — `dxgi.dll` + `character_skins/` (20 3D-образов + Гардероб по F8), распознаёт устаревший проблемный `dxgi.dll v1.0.0`, сохраняет `character_skins_config.toml`.
+- **[Mercedes-Benz G 350 d | Пак Station Wagon 4.5 (`3862313240`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3862313240)** ([GitHub](https://github.com/druidqwerty/DirtTownG350d)) — нативный мод формата 2; определяет подключение через Steam Workshop, блокирует случайную установку дубля `mods\dq_g350d_45` при активной подписке (даже с GitHub) и никогда не удаляет существующую локальную копию сам.
+- **Автообнаружение будущих модов автора** со строгой проверкой `creator == 76561198068633311` и `consumer_app_id == 5275590` (чужие подписки Workshop никогда не показываются и не затрагиваются) + полная работа оффлайн за счёт встроенного `catalog.json`.
 
 ### Безопасность и возможности
-- **Автопоиск путей** (Steam, Workshop `5275590`, папка Dirt Town и профиль/сейвы) с возможностью выбора вручную.
-- **Два источника установки:** из локальных папок Steam Workshop (основной) и с GitHub Releases (альтернативный).
-- **Автоматический бэкап перед каждой операцией** в `%LOCALAPPDATA%\DirtTownModInstaller\backups\` (копия затрагиваемых файлов + опциональный бэкап `saves/` и `player/` с SHA-256 манифестом).
-- **Побайтовый откат (Rollback)** в 1 клик с проверкой SHA-256 и автоматический откат при сбое записи.
-- **Защита чужих файлов и процессов:** не перезаписывает чужие `VERSION.dll` / `WINMM.dll` / `dxgi.dll`, не трогает файлы при запущенных `dirttown.exe` / `DirtRadio.exe`.
-- **Защита от устаревшего кэша Steam:** не откатывает свежую установленную версию на устаревший локальный кэш Workshop.
-- **Безопасная распаковка ZIP:** сверка `SHA256SUMS.txt`, проверка CRC32, защита от Zip Slip (`../`).
+- **Автопоиск и контроль ветки `staging4`:** автоматически находит Steam, папку Dirt Town (`dirttown.exe` + `data.pack`), `appmanifest_5275590.acf` (`BetaKey == "staging4"` + `buildid`), Workshop (`5275590`) и сейвы (`%APPDATA%\Dirt Town\<account_id>`). Предупреждает и требует подтверждения, если игра не на бета-ветке Steam `staging4`.
+- **Два источника установки:** по умолчанию **GitHub Releases** (всегда актуальные CI-сборки с `SHA256SUMS.txt`), с переключением `[5]` на **Локальный Steam Workshop**.
+- **Диагностика и починка запуска (`[3]`):** проверяет ветку `staging4`, запущенные процессы, DLL-загрузчики (включая обнаружение проблемного `dxgi.dll v1.0.0`), дубликат `mods\dq_g350d_45`, `.NET 8` и `WebView2`. Предлагает **Safe Clean** (бэкап + удаление всех DLL-модов для 100% ванильного запуска), **Обновление проблемных модов с GitHub** или **Откат последнего бэкапа**.
+- **Авто-бэкапы и побайтовый откат (`[4]`):** сохраняет затрагиваемые файлы игры и опционально `saves/` + `player/` в `%LOCALAPPDATA%\DirtTownModInstaller\backups\` перед каждой операцией, проверяет SHA-256 до и после восстановления, делает авто-откат при сбое записи.
+- **Жёсткие защитные барьеры:** блокирует работу при запущенных `dirttown.exe` / `DirtRadio.exe`, не перезаписывает и не удаляет чужие DLL, блокирует даунгрейд на устаревший кэш Workshop, защищает распаковку от Zip-Slip (`../`), работает из любой папки (пробелы, кириллица, `&`, `'`, `()`, `%`).
+- **Интерактивное меню RU/EN + CLI:** язык определяется по Windows (`[L]` переключает RU/EN в любой момент), ничего не устанавливается без явного выбора пользователя.
 
 ### Как запустить
-1. **Способ 1 (Steam Workshop):** подпишитесь на [Dirt Town Mod Installer (`3862873015`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3862873015), откройте `...\Steam\steamapps\workshop\content\5275590\3862873015\` и запустите **`DirtTownModInstaller.exe`**.
-2. **Способ 2 (GitHub Releases):** скачайте **`DirtTownModInstaller.exe`** (или `.zip`) с [GitHub Releases](https://github.com/druidqwerty/DirtTownModInstaller/releases/latest) и запустите из любой папки.
-
-### Прозрачность сборки
-- Автономный неподписанный Win32-файл (~840 КБ, открытый C++20 без обфускации и телеметрии), использует только системные DLL Windows.
-- SmartScreen или отдельные антивирусы могут предупреждать о неподписанном `.exe` с открытым кодом — каждый релиз собирается публично в GitHub Actions с `SHA256SUMS.txt` и криптографической аттестацией **SLSA Build Provenance** (`actions/attest-build-provenance@v2`).
+1. Скачайте **`DirtTownModInstaller.bat`** (или `.zip`) с [GitHub Releases](https://github.com/druidqwerty/DirtTownModInstaller/releases/latest).
+2. При желании откройте `DirtTownModInstaller.bat` в Блокноте и просмотрите исходный текст.
+3. Запустите **`DirtTownModInstaller.bat`** двойным кликом из любой папки и выберите нужное действие в меню.
 
 Copyright (c) 2026 druidqwerty. Лицензия MIT.

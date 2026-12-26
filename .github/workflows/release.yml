@@ -1,4 +1,4 @@
-name: Build, Test & Attest Release
+name: Test, Package & Attest Release
 
 on:
   push:
@@ -15,53 +15,73 @@ permissions:
 
 env:
   PROJECT_NAME: DirtTownModInstaller
-  EXE_NAME: DirtTownModInstaller.exe
+  BAT_NAME: DirtTownModInstaller.bat
 
 jobs:
-  build-win64:
+  test-and-package:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup MSVC x64 developer environment
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-
-      - name: Setup Ninja
-        uses: seanmiddleditch/gha-setup-ninja@v5
-
-      - name: Configure & Build Release
+      - name: Verify UTF-8 (no BOM) & CRLF on DirtTownModInstaller.bat
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $PSNativeCommandUseErrorActionPreference = $true
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build build
+          $bytes = [System.IO.File]::ReadAllBytes($env:BAT_NAME)
+          if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
+            throw "$($env:BAT_NAME) must NOT contain a UTF-8 BOM!"
+          }
+          $text = [System.Text.Encoding]::UTF8.GetString($bytes)
+          if ([regex]::Matches($text, '(?<!\r)\n').Count -gt 0) {
+            Write-Host "Normalizing line endings to CRLF for release packaging..."
+            $norm = ($text -replace "`r`n", "`n") -replace "`n", "`r`n"
+            [System.IO.File]::WriteAllText($env:BAT_NAME, $norm, [System.Text.UTF8Encoding]::new($false))
+          }
 
-      - name: Run Offline Unit & Integration Tests
-        shell: pwsh
+      - name: Run Automated Tests on Windows PowerShell 5.1
+        shell: cmd
         run: |
-          $ErrorActionPreference = 'Stop'
-          $PSNativeCommandUseErrorActionPreference = $true
-          ctest --test-dir build --output-on-failure
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\test_bat_installer.ps1
 
-      - name: Package Release ZIP & SHA256SUMS
+      - name: Package Release ZIP, Verify Zero Binaries & Generate SHA256SUMS
         id: pkg
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+
           $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "ci-$($env:GITHUB_SHA.Substring(0, 8))" }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          $zipPath = "dist/$($env:PROJECT_NAME)-$tag-win64.zip"
-          Compress-Archive -Path "build/$($env:EXE_NAME)","catalog.json","README.md","LICENSE" -DestinationPath $zipPath -Force
-          $exeHash = (Get-FileHash "build/$($env:EXE_NAME)" -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          $batOut = "dist/$($env:BAT_NAME)"
+          Copy-Item -LiteralPath $env:BAT_NAME -Destination $batOut -Force
+
+          $zipName = "$($env:PROJECT_NAME)-$tag.zip"
+          $zipPath = "dist/$zipName"
+          Compress-Archive -Path $env:BAT_NAME,"catalog.json","README.md","LICENSE" -DestinationPath $zipPath -Force
+
+          # Hard gate: verify ZERO .exe or .dll files inside the release ZIP
+          $za = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $zipPath).Path)
+          try {
+            foreach ($entry in $za.Entries) {
+              $ln = $entry.FullName.ToLowerInvariant()
+              if ($ln.EndsWith('.exe') -or $ln.EndsWith('.dll')) {
+                throw "Forbidden binary detected in release ZIP: $($entry.FullName)"
+              }
+            }
+          } finally {
+            $za.Dispose()
+          }
+
+          $batHash = (Get-FileHash $batOut -Algorithm SHA256).Hash.ToLowerInvariant()
           $zipHash = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$exeHash  $($env:EXE_NAME)`n$zipHash  $($env:PROJECT_NAME)-$tag-win64.zip`n" | Set-Content dist/SHA256SUMS.txt -Encoding utf8NoBOM
+          "$batHash  $($env:BAT_NAME)`n$zipHash  $zipName`n" | Set-Content dist/SHA256SUMS.txt -Encoding utf8NoBOM
+
           "zip_path=$zipPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8NoBOM
-          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8NoBOM
+          "bat_path=$batOut"  | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8NoBOM
+          "tag=$tag"          | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8NoBOM
 
       - name: Generate Cryptographic Build Provenance Attestation
         if: github.event_name != 'pull_request'
@@ -69,16 +89,16 @@ jobs:
         with:
           subject-path: |
             ${{ steps.pkg.outputs.zip_path }}
-            build/${{ env.EXE_NAME }}
+            ${{ steps.pkg.outputs.bat_path }}
 
       - name: Upload CI Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.PROJECT_NAME }}-${{ steps.pkg.outputs.tag }}-win64
+          name: ${{ env.PROJECT_NAME }}-${{ steps.pkg.outputs.tag }}
           path: |
             ${{ steps.pkg.outputs.zip_path }}
+            ${{ steps.pkg.outputs.bat_path }}
             dist/SHA256SUMS.txt
-            build/${{ env.EXE_NAME }}
 
       - name: Publish GitHub Release on version tags
         if: startsWith(github.ref, 'refs/tags/v')
@@ -90,16 +110,16 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $tag = "${{ steps.pkg.outputs.tag }}"
           $zip = "${{ steps.pkg.outputs.zip_path }}"
-          $exe = "build/$($env:EXE_NAME)"
+          $bat = "${{ steps.pkg.outputs.bat_path }}"
           $notesFile = "docs/RELEASE_$tag.md"
           $PSNativeCommandUseErrorActionPreference = $false
           gh release view $tag *> $null
           $releaseExists = ($LASTEXITCODE -eq 0)
           $PSNativeCommandUseErrorActionPreference = $true
           if ($releaseExists) {
-            gh release upload $tag $zip $exe dist/SHA256SUMS.txt --clobber
+            gh release upload $tag $bat $zip dist/SHA256SUMS.txt --clobber
           } elseif (Test-Path $notesFile) {
-            gh release create $tag $zip $exe dist/SHA256SUMS.txt --title "Dirt Town Mod Installer $tag" --notes-file $notesFile
+            gh release create $tag $bat $zip dist/SHA256SUMS.txt --title "Dirt Town Mod Installer $tag" --notes-file $notesFile
           } else {
-            gh release create $tag $zip $exe dist/SHA256SUMS.txt --title "Dirt Town Mod Installer $tag" --generate-notes
+            gh release create $tag $bat $zip dist/SHA256SUMS.txt --title "Dirt Town Mod Installer $tag" --generate-notes
           }

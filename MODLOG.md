@@ -6,6 +6,27 @@
 
 ---
 
+## v2.0.0 — 2026-12-26 (Plain-Text Single-File `.bat` Redesign + Launch Rescue Tool)
+
+### Summary
+- **Complete Redesign — Zero `.exe` Binaries:** replaced the compiled C++20 Win32 `.exe` (`CMakeLists.txt`, `src/`, `resources/`, `tests/test_installer.cpp`, deleted Workshop `3862873015` scripts) with a self-contained, 100% readable plain-text hybrid **`.bat` + Windows PowerShell 5.1+** installer (`DirtTownModInstaller.bat`, UTF-8 without BOM, CRLF, zero obfuscation, zero base64).
+  - Distributed exclusively via **GitHub Releases** because Dirt Town Steam Workshop rules prohibit executables, DLLs, installers, and OS scripts.
+  - Bulletproof batch header (`set "DTINST_SELF=%~f0"` + `DTINST_ARG_PACK` with `DisableDelayedExpansion`, `chcp 65001 >nul`, and `[System.IO.File]::ReadAllText($env:DTINST_SELF, [System.Text.UTF8Encoding]::new($false))`) handles arbitrary paths containing spaces, Cyrillic, `'`, `&`, `()`, and `%`.
+- **Auto-Detection + `staging4` Branch Guard:** reads `appmanifest_5275590.acf` (`MountedConfig`/`UserConfig` `BetaKey` + `buildid`), displays `staging4 [OK]` or prominent warnings with Steam instructions, and blocks/requires explicit confirmation before installing DLL mods on non-`staging4` branches.
+- **NEW Diagnose & Repair Launch (`[3]` / `--diagnose` / `--repair-clean`):**
+  - Checks `dirttown.exe` + `data.pack`, `staging4` branch, running processes, loader DLLs (`VERSION.dll`, `WINMM.dll`, `DirtRadio.exe`, `dxgi.dll`), detects broken/outdated `dxgi.dll v1.0.0` (`07D34CF72FA5A52AD5E8C12BB3A50BA9367DB1F1A883E0D106EA6DD53FC4226D` and `9AD32635*`), duplicate `mods\dq_g350d_45`, and `.NET 8 Desktop Runtime` / `WebView2`.
+  - Provides one-step **Safe Clean** (backup + remove all author mod DLLs to restore 100% vanilla launch while preserving personal configs and foreign DLLs), **Update broken/outdated mods from GitHub**, and **Rollback last backup**.
+- **GitHub Releases Default Source + Hardened Protections:**
+  - Defaults to **GitHub Releases** (switchable to local Steam Workshop via `[5]` / `--source workshop`).
+  - Enforces strict author-only filtering (`creator == 76561198068633311`, `consumer_app_id == 5275590`), strict `g350d_pack` duplicate block even on GitHub source while `3862313240` is subscribed (override only via `--force-local-native` or explicit interactive confirmation; never auto-deletes existing `mods\dq_g350d_45`), foreign DLL protection, stale Workshop cache downgrade block, Zip-Slip guard, atomic `MoveFileExW` replacement, pre/post SHA-256 verification, EOF-safe interactive RU/EN menu, and full CLI flags.
+- Updated `catalog.json` (removed deleted `3862873015` from `mod_installer.workshop_id`, set `files: ["DirtTownModInstaller.bat"]`), `.github/workflows/release.yml` (PowerShell 5.1 automated test run, zero-`.exe`/`.dll` ZIP gate, `SHA256SUMS.txt`, SLSA `actions/attest-build-provenance@v2`), `README.md`, `docs/RELEASE_v2.0.0.md`, and `docs/BOOSTY_1.0.0.md`.
+
+### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File tests\test_bat_installer.ps1` on Windows PowerShell `5.1.26100.8457`: **15/15 PASS (0 failed)** — UTF-8 no-BOM/CRLF/AST/zero-binary hygiene, launch from tricky path (`Тест & Проверка (1) 'O'Brien' %100%`), `staging4` vs public branch detection & guard + broken `dxgi.dll v1.0.0` detector, foreign DLL protection, Workshop install + `SHA256SUMS.txt` + protected configs + stale Workshop cache downgrade block, Zip-Slip rejection + compressed ZIP extraction, `g350d_pack` duplicate block, uninstall with nested directory pruning, backup & byte-exact rollback (game files + saves + tamper check), `--repair-clean` + rollback, strict author-only Steam API JSON filter + `catalog.json` parity, fail-closed GitHub `SHA256SUMS.txt` check (fetch error & empty sums), pending Steam `staging4` branch switch (`UserConfig=staging4`, empty `MountedConfig`), batch `--install all` / interactive `[1]->[A]` clean skip of Steam-subscribed `g350d_pack`, and EOF-safe submenu handling across `1, 2, 3, 4, 6, 7`.
+- Read-only live verification (`DirtTownModInstaller.bat --status --offline`, `--diagnose --offline`, and redirected-stdin EOF check `< NUL` using temporary `--state-dir`): **EXIT 0**, auto-detected `G:\Steam\steamapps\common\Dirt Town` (`staging4 [OK]`, build `27634278`), Workshop `5275590`, saves `108367583`, `.NET 8.0.33`, `WebView2 159.0.4402.78`, flagged live broken `dxgi.dll v1.0.0` (`07d34cf72fa5...`) and local `mods\dq_g350d_45` duplicate warning without touching game files.
+
+---
+
 ## v1.0.0 — 2026-12-25 (Initial Public Release)
 
 ### Summary

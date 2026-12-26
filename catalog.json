@@ -117,8 +117,8 @@
           "avatar/dtskins/"
         ]
       },
-      "notes_en": "Press F8 in-game to open the Wardrobe. Your selected outfit and settings in character_skins_config.toml are preserved across updates.",
-      "notes_ru": "Нажмите F8 в игре для открытия Гардероба. Выбранный скин и настройки в character_skins_config.toml сохраняются при обновлениях."
+      "notes_en": "Requires Steam beta branch 'staging4'. Press F8 in-game to open the Wardrobe. Your selected outfit and settings in character_skins_config.toml are preserved across updates.",
+      "notes_ru": "Требуется ветка Steam «staging4». Нажмите F8 в игре для открытия Гардероба. Выбранный скин и настройки в character_skins_config.toml сохраняются при обновлениях."
     },
     {
       "id": "g350d_pack",
@@ -145,15 +145,15 @@
     },
     {
       "id": "mod_installer",
-      "name_en": "Dirt Town Mod Installer (This App)",
-      "name_ru": "Установщик модов Dirt Town (это приложение)",
-      "description_en": "Standalone native mod manager and safe installer exclusively for druidqwerty's Dirt Town mods with SHA-256 verification, save backups, and one-click rollback.",
-      "description_ru": "Автономный нативный установщик и менеджер модов druidqwerty для Dirt Town с проверкой SHA-256, бэкапом сейвов и мгновенным откатом.",
-      "workshop_id": "3862873015",
+      "name_en": "Dirt Town Mod Installer (This Script)",
+      "name_ru": "Установщик модов Dirt Town (этот скрипт)",
+      "description_en": "Self-contained plain-text .bat interactive mod installer & rescue tool exclusively for druidqwerty's Dirt Town mods with SHA-256 verification, staging4 branch guard, save backups, and byte-exact rollback.",
+      "description_ru": "Автономный текстовый .bat-установщик и инструмент восстановления запуска строго для модов druidqwerty для Dirt Town с проверкой SHA-256, контролем ветки staging4, бэкапом сейвов и побайтовым откатом.",
+      "workshop_id": "",
       "github_repo": "druidqwerty/DirtTownModInstaller",
       "install_type": "self_tool",
       "files": [
-        "DirtTownModInstaller.exe"
+        "DirtTownModInstaller.bat"
       ],
       "directories": [],
       "text_config_files": [],
@@ -165,8 +165,8 @@
       "check_webview2": false,
       "native_mod_folder": "",
       "binary_markers": {},
-      "notes_en": "Checks GitHub Releases and Steam Workshop for newer versions of this installer.",
-      "notes_ru": "Проверяет наличие новой версии этого установщика на GitHub Releases и в Steam Workshop."
+      "notes_en": "Distributed exclusively via GitHub Releases (Dirt Town Steam Workshop rules prohibit executables, installers, and OS scripts). Checks GitHub Releases for newer versions.",
+      "notes_ru": "Распространяется исключительно через GitHub Releases (правила Steam Workshop Dirt Town запрещают исполняемые файлы, установщики и системные скрипты). Проверяет обновления на GitHub Releases."
     }
   ]
 }
