@@ -124,6 +124,42 @@
       "notes_ru": "Требуется ветка Steam «staging4». Нажмите F8 в игре для открытия Гардероба. Выбранный скин и настройки в character_skins_config.toml сохраняются при обновлениях."
     },
     {
+      "id": "fast_load",
+      "name_en": "Dirt Town: Fast Load",
+      "name_ru": "Ускоритель загрузки (Fast Load)",
+      "description_en": "Accelerates mod preview rendering (~4x faster + per-item hardlink cache), startup data_stamp hashing (4.6s -> <1ms), data.pack mmap & RAM LRU caching, and skips read-only GPU stalls. 100% co-op safe.",
+      "description_ru": "Ускоряет генерацию превью модов (~в 4 раза быстрее + попредметный hardlink-кэш), хэширование data_stamp (4,6 с -> <1 мс), чтение data.pack (PackMmap + LRU) и убирает простои GPU. 100% безопасно для коопа.",
+      "workshop_id": "3864281015",
+      "workshop_guide_only": true,
+      "github_repo": "druidqwerty/DirtTownFastLoad",
+      "install_type": "game_root_files",
+      "files": [
+        "WinPixEventRuntime.dll"
+      ],
+      "directories": [],
+      "text_config_files": [],
+      "protected_files": [
+        "fast_load_config.toml",
+        "fast_load_data_stamp.cache",
+        "dirttown_fast_load.log"
+      ],
+      "requires_branch": "staging4",
+      "requires_pair_update": false,
+      "allow_prerelease": false,
+      "check_dotnet8_desktop": false,
+      "check_webview2": false,
+      "native_mod_folder": "",
+      "binary_markers": {
+        "WinPixEventRuntime.dll": [
+          "dirttown_fast_load.log",
+          "fast_load_config.toml",
+          "Dirt Town: Fast Load"
+        ]
+      },
+      "notes_en": "Requires Steam beta branch 'staging4'. Fully compatible with Mod Economy (VERSION.dll), Dirt Town Radio (WINMM.dll), and Character Skins (dxgi.dll). Personal settings in fast_load_config.toml are preserved across updates.",
+      "notes_ru": "Требуется ветка Steam «staging4». Полностью совместим с Mod Economy (VERSION.dll), Dirt Town Radio (WINMM.dll) и Character Skins (dxgi.dll). Личные настройки в fast_load_config.toml сохраняются при обновлениях."
+    },
+    {
       "id": "g350d_pack",
       "name_en": "Mercedes-Benz G 350 d | Station Wagon 4.5 Pack",
       "name_ru": "Mercedes-Benz G 350 d | Пак Station Wagon 4.5",

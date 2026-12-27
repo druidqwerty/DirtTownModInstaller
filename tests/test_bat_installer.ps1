@@ -1,5 +1,5 @@
 ﻿# ==============================================================================
-# Automated Test Suite for DirtTownModInstaller.bat (v2.1.0)
+# Automated Test Suite for DirtTownModInstaller.bat (v2.2.0)
 # Runs on Windows PowerShell 5.1+ AND PowerShell 7+
 # ==============================================================================
 
@@ -260,6 +260,7 @@ function New-TestBundle {
         'GameFolder/dxgi.dll'                            = 'BUNDLE_SKINS_DXGI_character_skins_config.toml_avatar/dtskins/'
         'GameFolder/character_skins/skins.toml'          = "count = 40`n"
         'GameFolder/character_skins/meshes/crew_01.skin' = 'MESH_DATA_CREW_01'
+        'GameFolder/WinPixEventRuntime.dll'              = 'BUNDLE_FASTLOAD_dirttown_fast_load.log_fast_load_config.toml_PAYLOAD'
         'UserModsFolder/dq_g350d_45/mod.toml'            = "id = 'dq_g350d_45'`nunits = 8`n"
         'UserModsFolder/dq_g350d_45/assets/g350d.mesh'   = 'G350D_MESH_BYTES'
     }
@@ -307,6 +308,14 @@ function New-TestBundle {
                     'dxgi.dll'                           = $hashes['GameFolder/dxgi.dll']
                     'character_skins/skins.toml'         = $hashes['GameFolder/character_skins/skins.toml']
                     'character_skins/meshes/crew_01.skin'= $hashes['GameFolder/character_skins/meshes/crew_01.skin']
+                }
+            }
+            fast_load = @{
+                repo   = 'druidqwerty/DirtTownFastLoad'
+                tag    = 'v1.0.0'
+                root   = 'GameFolder'
+                sha256 = @{
+                    'WinPixEventRuntime.dll' = $hashes['GameFolder/WinPixEventRuntime.dll']
                 }
             }
             g350d_pack = @{
@@ -382,7 +391,7 @@ try {
 
         $rHelp = Invoke-BatCli $trickyBat @('--help', '--lang', 'en')
         Assert-Equal 0 $rHelp.ExitCode ("--help failed from tricky path: " + $rHelp.Combined)
-        Assert-True ($rHelp.StdOut -match 'Dirt Town Mod Installer v2\.1\.0') 'Help must print v2.1.0 header'
+        Assert-True ($rHelp.StdOut -match 'Dirt Town Mod Installer v2\.2\.0') 'Help must print v2.2.0 header'
 
         $rStat = Invoke-BatCli $trickyBat @('--status', '--offline', '--lang', 'ru', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $trickyState)
         Assert-Equal 0 $rStat.ExitCode ("--status failed from tricky path: " + $rStat.Combined)
@@ -788,17 +797,22 @@ try {
         $fWinmm = Join-Path $sb.GameDir 'WINMM.dll'
         $fRadio = Join-Path $sb.GameDir 'DirtRadio.exe'
         $fDxgi  = Join-Path $sb.GameDir 'dxgi.dll'
+        $fFast  = Join-Path $sb.GameDir 'WinPixEventRuntime.dll'
         $fCfg   = Join-Path $sb.GameDir 'mod_shop_prices.local.toml'
         $fSkinC = Join-Path $sb.GameDir 'character_skins_config.toml'
+        $fFastC = Join-Path $sb.GameDir 'fast_load_config.toml'
 
         Write-Utf8File $fEco   'ECO_dirttown_mod_economy.log_DATA'
         Write-Utf8File $fWinmm 'RADIO_radio_native.log_DATA'
         Write-Utf8File $fRadio 'RADIO_DirtTownRadio_EXE_DATA'
         Write-Utf8File $fDxgi  'SKINS_character_skins_config.toml_DATA'
+        Write-Utf8File $fFast  'FASTLOAD_dirttown_fast_load.log_Dirt Town: Fast Load_DATA'
         Write-Utf8File $fCfg   'my_prices = true'
         Write-Utf8File $fSkinC 'my_outfit = 5'
+        Write-Utf8File $fFastC 'picture_settle_ticks = 25'
         $hEco = Get-Sha256Hex $fEco
         $hDxgi = Get-Sha256Hex $fDxgi
+        $hFast = Get-Sha256Hex $fFast
 
         $rClean = Invoke-BatCli $script:BatPath @('--repair-clean', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
         Assert-Equal 0 $rClean.ExitCode ("--repair-clean failed: " + $rClean.Combined)
@@ -806,17 +820,20 @@ try {
         Assert-True (-not [System.IO.File]::Exists($fWinmm)) 'WINMM.dll must be removed by repair-clean'
         Assert-True (-not [System.IO.File]::Exists($fRadio)) 'DirtRadio.exe must be removed by repair-clean'
         Assert-True (-not [System.IO.File]::Exists($fDxgi))  'dxgi.dll must be removed by repair-clean'
+        Assert-True (-not [System.IO.File]::Exists($fFast))  'WinPixEventRuntime.dll must be removed by repair-clean'
         Assert-True ([System.IO.File]::Exists($fCfg))        'mod_shop_prices.local.toml must survive repair-clean'
         Assert-True ([System.IO.File]::Exists($fSkinC))      'character_skins_config.toml must survive repair-clean'
+        Assert-True ([System.IO.File]::Exists($fFastC))      'fast_load_config.toml must survive repair-clean'
 
         $baks = @(Get-BackupList $sb.StateDir)
         Assert-True ($baks.Count -ge 1 -and $baks[0].action -eq 'repair_clean') 'repair_clean backup manifest must be created'
 
-        # Rollback restores all 4 loader files byte-identically!
+        # Rollback restores all 5 loader files byte-identically!
         $rBack = Invoke-BatCli $script:BatPath @('--rollback', $baks[0].id, '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
         Assert-Equal 0 $rBack.ExitCode ("Rollback of repair-clean failed: " + $rBack.Combined)
         Assert-Equal $hEco  (Get-Sha256Hex $fEco)  'VERSION.dll restored byte-exact'
         Assert-Equal $hDxgi (Get-Sha256Hex $fDxgi) 'dxgi.dll restored byte-exact'
+        Assert-Equal $hFast (Get-Sha256Hex $fFast) 'WinPixEventRuntime.dll restored byte-exact'
 
         # Foreign DLL must NOT be touched by repair-clean without --allow-foreign
         Write-Utf8File $fEco 'FOREIGN_RESHADE_PROXY_UNKNOWN'
@@ -861,7 +878,7 @@ try {
         $instSpec = Find-CatalogModById $embCat 'mod_installer'
         Assert-Equal '' $instSpec.workshop_id 'Deleted workshop_id 3862873015 must be removed from mod_installer'
         Assert-Equal 'DirtTownModInstaller.bat' $instSpec.files[0] 'mod_installer file must be DirtTownModInstaller.bat'
-        foreach ($expectedWid in @('3862247526', '3862616563', '3862873969', '3862313240')) {
+        foreach ($expectedWid in @('3862247526', '3862616563', '3862873969', '3864281015', '3862313240')) {
             Assert-True ($null -ne (Find-CatalogModByWorkshopId $embCat $expectedWid)) "Expected author Workshop ID $expectedWid missing"
         }
     }
@@ -1010,6 +1027,7 @@ try {
         Write-Utf8File (Join-Path $sb.WsDir '3862247526\README.txt') 'guide-only'
         Write-Utf8File (Join-Path $sb.WsDir '3862616563\README.txt') 'guide-only'
         Write-Utf8File (Join-Path $sb.WsDir '3862873969\README.txt') 'guide-only'
+        Write-Utf8File (Join-Path $sb.WsDir '3864281015\README.txt') 'guide-only'
         Write-Utf8File (Join-Path $sb.WsDir '3862313240\mod.toml') "id = 'dq_g350d_45'`n"
         $acfText = @"
 "AppWorkshop"
@@ -1034,6 +1052,7 @@ try {
         Assert-True ($rAllWs.StdOut -match '\[mod_economy\].*text-only guide') 'mod_economy must explain guide-only Workshop'
         Assert-True ($rAllWs.StdOut -match '\[dirt_radio\].*text-only guide') 'dirt_radio must explain guide-only Workshop'
         Assert-True ($rAllWs.StdOut -match '\[character_skins\].*text-only guide') 'character_skins must explain guide-only Workshop'
+        Assert-True ($rAllWs.StdOut -match '\[fast_load\].*text-only guide') 'fast_load must explain guide-only Workshop'
         Assert-True (-not ($rAllWs.StdOut -match 'Missing required file')) 'Must NOT emit Missing required file for guide-only mods'
         Assert-True ($rAllWs.StdOut -match '\[g350d_pack\].*already managed by Steam Workshop') 'g350d_pack must be skipped with clear note'
         Assert-True (-not [System.IO.Directory]::Exists((Join-Path $sb.ProfDir 'mods\dq_g350d_45'))) 'Batch install must NOT create duplicate mods\dq_g350d_45'
@@ -1078,6 +1097,7 @@ try {
             'mod_economy'     = $true
             'dirt_radio'      = $true
             'character_skins' = $true
+            'fast_load'       = $true
             'g350d_pack'      = $false
             'mod_installer'   = $false
         }
@@ -1188,10 +1208,13 @@ try {
         # Protected user configs must survive bundle install and rollback
         $localEcoCfg = Join-Path $sb.GameDir 'mod_shop_prices.local.toml'
         $userSkinCfg = Join-Path $sb.GameDir 'character_skins_config.toml'
+        $userFastCfg = Join-Path $sb.GameDir 'fast_load_config.toml'
         Write-Utf8File $localEcoCfg "my_custom_price = 12345`n"
         Write-Utf8File $userSkinCfg "selected_outfit = 19`n"
+        Write-Utf8File $userFastCfg "picture_settle_ticks = 25`n"
         $hLocalEcoCfg = Get-Sha256Hex $localEcoCfg
         $hUserSkinCfg = Get-Sha256Hex $userSkinCfg
+        $hUserFastCfg = Get-Sha256Hex $userFastCfg
 
         # Auto-detect sibling bundle WITHOUT --source and WITHOUT --offline (must skip network & default to bundle)
         $rStatEn = Invoke-BatCli $sibBat @('--status', '--lang', 'en', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
@@ -1215,16 +1238,18 @@ try {
         Assert-Equal $bundle.Hashes['GameFolder/dxgi.dll'] (Get-Sha256Hex (Join-Path $sb.GameDir 'dxgi.dll')) 'dxgi.dll SHA-256 mismatch'
         Assert-Equal $bundle.Hashes['GameFolder/character_skins/skins.toml'] (Get-Sha256Hex (Join-Path $sb.GameDir 'character_skins\skins.toml')) 'skins.toml SHA-256 mismatch'
         Assert-Equal $bundle.Hashes['GameFolder/character_skins/meshes/crew_01.skin'] (Get-Sha256Hex (Join-Path $sb.GameDir 'character_skins\meshes\crew_01.skin')) 'crew_01.skin SHA-256 mismatch'
+        Assert-Equal $bundle.Hashes['GameFolder/WinPixEventRuntime.dll'] (Get-Sha256Hex (Join-Path $sb.GameDir 'WinPixEventRuntime.dll')) 'WinPixEventRuntime.dll SHA-256 mismatch'
         Assert-Equal $bundle.Hashes['UserModsFolder/dq_g350d_45/mod.toml'] (Get-Sha256Hex (Join-Path $sb.ProfDir 'mods\dq_g350d_45\mod.toml')) 'g350d mod.toml SHA-256 mismatch'
         Assert-Equal $bundle.Hashes['UserModsFolder/dq_g350d_45/assets/g350d.mesh'] (Get-Sha256Hex (Join-Path $sb.ProfDir 'mods\dq_g350d_45\assets\g350d.mesh')) 'g350d.mesh SHA-256 mismatch'
 
         # Protected configs preserved
         Assert-Equal $hLocalEcoCfg (Get-Sha256Hex $localEcoCfg) 'mod_shop_prices.local.toml must be preserved'
         Assert-Equal $hUserSkinCfg (Get-Sha256Hex $userSkinCfg) 'character_skins_config.toml must be preserved'
+        Assert-Equal $hUserFastCfg (Get-Sha256Hex $userFastCfg) 'fast_load_config.toml must be preserved'
 
         # State recorded with source = 'bundle'
         $st = Load-InstalledState $sb.StateDir
-        foreach ($mid in @('mod_economy', 'dirt_radio', 'character_skins', 'g350d_pack')) {
+        foreach ($mid in @('mod_economy', 'dirt_radio', 'character_skins', 'fast_load', 'g350d_pack')) {
             Assert-True ($st.mods.ContainsKey($mid)) "installed_state.json missing $mid"
             Assert-Equal 'bundle' $st.mods[$mid].source "$mid source must be 'bundle'"
         }
@@ -1234,6 +1259,7 @@ try {
         Assert-Equal 0 $rPost.ExitCode 'Post-install bundle --status failed'
         Assert-True ($rPost.StdOut -match '\[mod_economy\][\s\S]{0,160}Installed \(up to date\)') 'mod_economy must be Installed (up to date)'
         Assert-True ($rPost.StdOut -match '\[character_skins\][\s\S]{0,160}Installed \(up to date\)') 'character_skins must be Installed (up to date)'
+        Assert-True ($rPost.StdOut -match '\[fast_load\][\s\S]{0,160}Installed \(up to date\)') 'fast_load must be Installed (up to date)'
         Assert-True ($rPost.StdOut -match '\[g350d_pack\][\s\S]{0,160}Installed locally') 'g350d_pack must be Installed locally'
 
         # Cycle [5] in interactive menu: bundle -> github -> workshop -> bundle; config.json must NEVER save 'bundle'
@@ -1299,6 +1325,7 @@ try {
         Assert-True ([System.IO.File]::Exists((Join-Path $sb.GameDir 'VERSION.dll'))) 'VERSION.dll must be installed'
         Assert-True ([System.IO.File]::Exists((Join-Path $sb.GameDir 'WINMM.dll'))) 'WINMM.dll must be installed'
         Assert-True ([System.IO.File]::Exists((Join-Path $sb.GameDir 'dxgi.dll'))) 'dxgi.dll must be installed'
+        Assert-True ([System.IO.File]::Exists((Join-Path $sb.GameDir 'WinPixEventRuntime.dll'))) 'WinPixEventRuntime.dll must be installed'
         Assert-True (-not [System.IO.Directory]::Exists((Join-Path $sb.ProfDir 'mods\dq_g350d_45'))) 'Batch bundle install must NOT create duplicate mods\dq_g350d_45'
 
         # 18b. Single --install g350d_pack --source bundle blocks without --force-local-native
@@ -1370,6 +1397,76 @@ try {
         Write-Utf8File (Join-Path $bDirD 'PACK_MANIFEST.json') ($bD.Manifest | ConvertTo-Json -Depth 8)
         $bInfoD = Find-LocalBundleInfo -ScriptPath '' -BundleDirOverride $bDirD
         Assert-True (-not $bInfoD.Valid) 'Unsafe root path ../escape must be rejected by Find-LocalBundleInfo'
+    }
+
+    # --------------------------------------------------------------------------
+    # Test 20: Dirt Town: Fast Load (WinPixEventRuntime.dll) full lifecycle
+    # --------------------------------------------------------------------------
+    Run-TestCase '20. Dirt Town: Fast Load (WinPixEventRuntime.dll) GitHub install, diagnose, foreign DLL guard & protected-file uninstall' {
+        $sb = New-SandboxEnv 't20_fast_load' 'staging4'
+        $dllPayload = 'AUTHOR_FAST_LOAD_dirttown_fast_load.log_fast_load_config.toml_Dirt Town: Fast Load_V1'
+        $zipPath = Join-Path $sb.Root 'fast_load.zip'
+        New-ZipFromMap -ZipPath $zipPath -Entries @{
+            'WinPixEventRuntime.dll' = $dllPayload
+        } -Prefix 'DirtTownFastLoad-v1.0.0'
+        $zipBytes = [System.IO.File]::ReadAllBytes($zipPath)
+        $hDll = ([System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($script:Utf8NoBom.GetBytes($dllPayload))) -replace '-', '').ToLowerInvariant()
+        $hZip = Get-Sha256Hex $zipPath
+        $sumBytes = $script:Utf8NoBom.GetBytes("$hZip  fast_load.zip`n$hDll  WinPixEventRuntime.dll`n")
+
+        $srv = Start-MockHttpServer -Routes @{ '/fast_load.zip' = $zipBytes; '/SHA256SUMS.txt' = $sumBytes }
+        try {
+            $ghInfo = @{
+                Found = $true; Prerelease = $false; TagName = 'v1.0.0'; HtmlUrl = "http://127.0.0.1:$($srv.Port)/rel"
+                ZipAssetName = 'fast_load.zip'; ZipDownloadUrl = "http://127.0.0.1:$($srv.Port)/fast_load.zip"; BatDownloadUrl = ''
+                Sha256SumsUrl = "http://127.0.0.1:$($srv.Port)/SHA256SUMS.txt"; Sha256Sums = @{}
+            }
+
+            # 20a. Foreign WinPixEventRuntime.dll (e.g. Microsoft PIX) MUST block overwrite without --allow-foreign
+            $dstDll = Join-Path $sb.GameDir 'WinPixEventRuntime.dll'
+            Write-Utf8File $dstDll 'MICROSOFT_OFFICIAL_PIX_RUNTIME_FOREIGN_DLL'
+            $hForeign = Get-Sha256Hex $dstDll
+
+            $rDiagFor = Invoke-BatCli $script:BatPath @('--diagnose', '--offline', '--lang', 'en', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+            Assert-Equal 0 $rDiagFor.ExitCode 'Diagnose with foreign WinPixEventRuntime.dll should exit 0'
+            Assert-True ($rDiagFor.StdOut -match 'WinPixEventRuntime\.dll\s*:\s*\[WARN\]\s*FOREIGN') ("Expected FOREIGN warning for WinPixEventRuntime.dll: " + $rDiagFor.StdOut)
+
+            $ctxFor = New-UnitCtx -Sandbox $sb -Source 'github' -AllowForeign $false
+            $ctxFor.GitHubReleases['fast_load'] = $ghInfo
+            $rBlk = Invoke-InstallOrUpdateMod -Ctx $ctxFor -ModId 'fast_load' -Interactive $false
+            Assert-True (-not $rBlk.Success) 'Foreign WinPixEventRuntime.dll overwrite must be blocked by default'
+            Assert-Equal $hForeign (Get-Sha256Hex $dstDll) 'Foreign WinPixEventRuntime.dll must remain untouched'
+
+            # 20b. Clean install from GitHub ZIP
+            [System.IO.File]::Delete($dstDll)
+            $ctxOk = New-UnitCtx -Sandbox $sb -Source 'github'
+            $ctxOk.GitHubReleases['fast_load'] = $ghInfo
+            $rInst = Invoke-InstallOrUpdateMod -Ctx $ctxOk -ModId 'fast_load' -Interactive $false
+            Assert-True $rInst.Success ("Install fast_load failed: " + $rInst.Message)
+            Assert-Equal $hDll (Get-Sha256Hex $dstDll) 'Installed WinPixEventRuntime.dll SHA-256 must match'
+
+            # 20c. Diagnose recognizes installed WinPixEventRuntime.dll via binary_markers
+            $rDiagOk = Invoke-BatCli $script:BatPath @('--diagnose', '--offline', '--lang', 'en', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+            Assert-Equal 0 $rDiagOk.ExitCode 'Diagnose with author WinPixEventRuntime.dll should exit 0'
+            Assert-True ($rDiagOk.StdOut -match 'WinPixEventRuntime\.dll\s*:\s*\[OK\]\s*druidqwerty mod \(fast_load') ("Expected OK fast_load line in diagnose: " + $rDiagOk.StdOut)
+
+            # 20d. Uninstall removes WinPixEventRuntime.dll while preserving protected config, stamp cache & log
+            $cfgFile = Join-Path $sb.GameDir 'fast_load_config.toml'
+            $cacheFile = Join-Path $sb.GameDir 'fast_load_data_stamp.cache'
+            $logFile = Join-Path $sb.GameDir 'dirttown_fast_load.log'
+            Write-Utf8File $cfgFile "picture_settle_ticks = 20`n"
+            Write-Utf8File $cacheFile "STAMP_CACHE_BYTES"
+            Write-Utf8File $logFile "[INFO] fast load ok`n"
+
+            $rUn = Invoke-BatCli $script:BatPath @('--uninstall', 'fast_load', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
+            Assert-Equal 0 $rUn.ExitCode ("Uninstall fast_load failed: " + $rUn.Combined)
+            Assert-True (-not [System.IO.File]::Exists($dstDll)) 'WinPixEventRuntime.dll must be removed by uninstall'
+            Assert-True ([System.IO.File]::Exists($cfgFile)) 'fast_load_config.toml must be preserved'
+            Assert-True ([System.IO.File]::Exists($cacheFile)) 'fast_load_data_stamp.cache must be preserved'
+            Assert-True ([System.IO.File]::Exists($logFile)) 'dirttown_fast_load.log must be preserved'
+        } finally {
+            Stop-MockHttpServer $srv
+        }
     }
 } finally {
     if ([System.IO.Directory]::Exists($script:SandboxRoot)) {

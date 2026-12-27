@@ -6,6 +6,20 @@
 
 ---
 
+## v2.2.0 — 2026-12-27 (Added Dirt Town: Fast Load Support)
+
+### Summary
+- Bumped `$script:AppVersion` and header comment to `2.2.0` (UTF-8 without BOM, CRLF, zero `.exe`/`.dll` binaries).
+- Added **`Dirt Town: Fast Load`** (`id: "fast_load"`, `WinPixEventRuntime.dll`, GitHub `druidqwerty/DirtTownFastLoad`, guide-only Steam Workshop `3864281015`) to both `catalog.json` and `$script:EmbeddedCatalogJson`:
+  - `install_type: "game_root_files"`, `requires_branch: "staging4"`, `workshop_guide_only: true`.
+  - Protects user files across updates, uninstalls, and Safe Clean: `fast_load_config.toml`, `fast_load_data_stamp.cache`, and `dirttown_fast_load.log`.
+  - Configured verified `binary_markers` (`dirttown_fast_load.log`, `fast_load_config.toml`, `Dirt Town: Fast Load`) for foreign-DLL protection.
+- Updated **`Invoke-Diagnose`**, **`Invoke-RepairClean`**, and **`Invoke-RollbackBackup` (`all_dlls`)** to include `WinPixEventRuntime.dll` (`fast_load`) and aligned the loader diagnostics column width (`PadRight(22)`).
+- Updated dashboard/menu guide-only hints, `README.md`, `docs/BOOSTY_1.0.0.md`, and added `docs/RELEASE_v2.2.0.md`.
+- Expanded `tests/test_bat_installer.ps1` (`Test 1`, `Test 9`, `Test 10`, `Test 13`, `Test 16`, `Test 17`, `Test 18`, plus dedicated **`Test 20`** covering `fast_load` GitHub install, `Invoke-Diagnose`, foreign `WinPixEventRuntime.dll` guard, and uninstall preserving protected configs/caches).
+
+---
+
 ## v2.1.0 — 2026-12-26 (Offline Local Bundle Support)
 
 ### Summary

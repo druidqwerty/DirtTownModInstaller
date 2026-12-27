@@ -20,7 +20,7 @@ if "%DTINST_EC%"=="9009" (
 endlocal & exit /b %DTINST_EC%
 ###DTINST_PS_BEGIN###
 # ==============================================================================
-# Dirt Town Mod Installer v2.1.0 (druidqwerty)
+# Dirt Town Mod Installer v2.2.0 (druidqwerty)
 # Plain-text, zero-obfuscation, PowerShell 5.1+ hybrid .bat mod manager & rescue tool
 # Strictly author's mods only: creator == 76561198068633311, AppID == 5275590
 # Source & CI Releases: https://github.com/druidqwerty/DirtTownModInstaller
@@ -57,7 +57,7 @@ public static class DTInstNative {
 }
 
 # --- Constants ---
-$script:AppVersion         = '2.1.0'
+$script:AppVersion         = '2.2.0'
 $script:AuthorName         = 'druidqwerty'
 $script:AuthorSteamId64    = '76561198068633311'
 $script:DirtTownAppId      = 5275590
@@ -193,6 +193,42 @@ $script:EmbeddedCatalogJson = @'
       },
       "notes_en": "Requires Steam beta branch 'staging4'. Press F8 in-game to open the Wardrobe. Your selected outfit and settings in character_skins_config.toml are preserved across updates.",
       "notes_ru": "Требуется ветка Steam «staging4». Нажмите F8 в игре для открытия Гардероба. Выбранный скин и настройки в character_skins_config.toml сохраняются при обновлениях."
+    },
+    {
+      "id": "fast_load",
+      "name_en": "Dirt Town: Fast Load",
+      "name_ru": "Ускоритель загрузки (Fast Load)",
+      "description_en": "Accelerates mod preview rendering (~4x faster + per-item hardlink cache), startup data_stamp hashing (4.6s -> <1ms), data.pack mmap & RAM LRU caching, and skips read-only GPU stalls. 100% co-op safe.",
+      "description_ru": "Ускоряет генерацию превью модов (~в 4 раза быстрее + попредметный hardlink-кэш), хэширование data_stamp (4,6 с -> <1 мс), чтение data.pack (PackMmap + LRU) и убирает простои GPU. 100% безопасно для коопа.",
+      "workshop_id": "3864281015",
+      "workshop_guide_only": true,
+      "github_repo": "druidqwerty/DirtTownFastLoad",
+      "install_type": "game_root_files",
+      "files": [
+        "WinPixEventRuntime.dll"
+      ],
+      "directories": [],
+      "text_config_files": [],
+      "protected_files": [
+        "fast_load_config.toml",
+        "fast_load_data_stamp.cache",
+        "dirttown_fast_load.log"
+      ],
+      "requires_branch": "staging4",
+      "requires_pair_update": false,
+      "allow_prerelease": false,
+      "check_dotnet8_desktop": false,
+      "check_webview2": false,
+      "native_mod_folder": "",
+      "binary_markers": {
+        "WinPixEventRuntime.dll": [
+          "dirttown_fast_load.log",
+          "fast_load_config.toml",
+          "Dirt Town: Fast Load"
+        ]
+      },
+      "notes_en": "Requires Steam beta branch 'staging4'. Fully compatible with Mod Economy (VERSION.dll), Dirt Town Radio (WINMM.dll), and Character Skins (dxgi.dll). Personal settings in fast_load_config.toml are preserved across updates.",
+      "notes_ru": "Требуется ветка Steam «staging4». Полностью совместим с Mod Economy (VERSION.dll), Dirt Town Radio (WINMM.dll) и Character Skins (dxgi.dll). Личные настройки в fast_load_config.toml сохраняются при обновлениях."
     },
     {
       "id": "g350d_pack",
@@ -3862,7 +3898,7 @@ function Invoke-RollbackBackup {
 
     # Clear rolled-back state entry so Refresh re-evaluates honestly
     if ($manifest.mod_id -eq 'all_dlls') {
-        foreach ($mid in @('mod_economy', 'dirt_radio', 'character_skins')) {
+        foreach ($mid in @('mod_economy', 'dirt_radio', 'character_skins', 'fast_load')) {
             if ($Ctx.State.mods.ContainsKey($mid)) { $Ctx.State.mods.Remove($mid) }
         }
         try { Save-InstalledState -StateDir $Ctx.Paths.StateDir -State $Ctx.State } catch {}
@@ -3933,10 +3969,11 @@ function Invoke-Diagnose {
     Write-ColorLine '' 'Gray'
     Write-ColorLine (Pick-Lang $lang '  Проверка DLL-загрузчиков в папке игры:' '  Checking loader DLLs in game folder:') 'White'
     $dllSpecs = @(
-        @{ File = 'VERSION.dll';   ModId = 'mod_economy' },
-        @{ File = 'WINMM.dll';     ModId = 'dirt_radio' },
-        @{ File = 'DirtRadio.exe'; ModId = 'dirt_radio' },
-        @{ File = 'dxgi.dll';      ModId = 'character_skins' }
+        @{ File = 'VERSION.dll';            ModId = 'mod_economy' },
+        @{ File = 'WINMM.dll';              ModId = 'dirt_radio' },
+        @{ File = 'DirtRadio.exe';          ModId = 'dirt_radio' },
+        @{ File = 'dxgi.dll';               ModId = 'character_skins' },
+        @{ File = 'WinPixEventRuntime.dll'; ModId = 'fast_load' }
     )
     $winmmPresent = $false
     $radioExePresent = $false
@@ -3945,7 +3982,7 @@ function Invoke-Diagnose {
     foreach ($ds in $dllSpecs) {
         $abs = if ($Ctx.Paths.GameDirValid) { Join-RelPath $Ctx.Paths.GameDir $ds.File } else { '' }
         if ($abs -eq '' -or -not [System.IO.File]::Exists($abs)) {
-            Write-ColorLine ("    - $($ds.File.PadRight(15)) : " + (Pick-Lang $lang 'отсутствует (ваниль)' 'absent (vanilla)')) 'DarkGray'
+            Write-ColorLine ("    - $($ds.File.PadRight(22)) : " + (Pick-Lang $lang 'отсутствует (ваниль)' 'absent (vanilla)')) 'DarkGray'
             continue
         }
         if ($ds.File -eq 'WINMM.dll')     { $winmmPresent = $true }
@@ -3961,13 +3998,13 @@ function Invoke-Diagnose {
         $isKnown = Test-IsKnownModFile -Spec $spec -RelPath $ds.File -GameFilePath $abs -GameHash $hash -GameNormHash '' -WsHash '' -WsNormHash '' -GhHash '' -StateRec $stateRec -IsTextConfig $false -BundleHash $diagBHash
 
         if ($ds.File -eq 'dxgi.dll' -and (Test-IsBrokenDxgiHash $hash)) {
-            Write-ColorLine ("    - $($ds.File.PadRight(15)) : [ERR] " + (Pick-Lang $lang "УСТАРЕВШИЙ/ПРОБЛЕМНЫЙ v1.0.0 ($shortH...) — может ломать запуск! Обновите до v1.0.1+ с GitHub." "OUTDATED/BROKEN v1.0.0 ($shortH...) — may break launch! Update to v1.0.1+ from GitHub.")) 'Red'
+            Write-ColorLine ("    - $($ds.File.PadRight(22)) : [ERR] " + (Pick-Lang $lang "УСТАРЕВШИЙ/ПРОБЛЕМНЫЙ v1.0.0 ($shortH...) — может ломать запуск! Обновите до v1.0.1+ с GitHub." "OUTDATED/BROKEN v1.0.0 ($shortH...) — may break launch! Update to v1.0.1+ from GitHub.")) 'Red'
             $issues.Add('broken_dxgi_v100')
             if (-not $brokenMods.Contains('character_skins')) { $brokenMods.Add('character_skins') }
         } elseif ($isKnown) {
-            Write-ColorLine ("    - $($ds.File.PadRight(15)) : [OK]  " + (Pick-Lang $lang "мод druidqwerty ($($ds.ModId), SHA256 $shortH...)" "druidqwerty mod ($($ds.ModId), SHA256 $shortH...)")) 'Green'
+            Write-ColorLine ("    - $($ds.File.PadRight(22)) : [OK]  " + (Pick-Lang $lang "мод druidqwerty ($($ds.ModId), SHA256 $shortH...)" "druidqwerty mod ($($ds.ModId), SHA256 $shortH...)")) 'Green'
         } else {
-            Write-ColorLine ("    - $($ds.File.PadRight(15)) : [WARN] " + (Pick-Lang $lang "ЧУЖОЙ / НЕИЗВЕСТНЫЙ ФАЙЛ! (SHA256 $shortH...)" "FOREIGN / UNRECOGNIZED FILE! (SHA256 $shortH...)")) 'Red'
+            Write-ColorLine ("    - $($ds.File.PadRight(22)) : [WARN] " + (Pick-Lang $lang "ЧУЖОЙ / НЕИЗВЕСТНЫЙ ФАЙЛ! (SHA256 $shortH...)" "FOREIGN / UNRECOGNIZED FILE! (SHA256 $shortH...)")) 'Red'
             $issues.Add("foreign_$($ds.File)")
         }
     }
@@ -4043,10 +4080,11 @@ function Invoke-RepairClean {
     }
 
     $targets = @(
-        @{ File = 'VERSION.dll';   ModId = 'mod_economy' },
-        @{ File = 'WINMM.dll';     ModId = 'dirt_radio' },
-        @{ File = 'DirtRadio.exe'; ModId = 'dirt_radio' },
-        @{ File = 'dxgi.dll';      ModId = 'character_skins' }
+        @{ File = 'VERSION.dll';            ModId = 'mod_economy' },
+        @{ File = 'WINMM.dll';              ModId = 'dirt_radio' },
+        @{ File = 'DirtRadio.exe';          ModId = 'dirt_radio' },
+        @{ File = 'dxgi.dll';               ModId = 'character_skins' },
+        @{ File = 'WinPixEventRuntime.dll'; ModId = 'fast_load' }
     )
 
     $toRemove = New-Object System.Collections.Generic.List[object]
@@ -4133,7 +4171,7 @@ function Invoke-RepairClean {
         return $res
     }
 
-    foreach ($mid in @('mod_economy', 'dirt_radio', 'character_skins')) {
+    foreach ($mid in @('mod_economy', 'dirt_radio', 'character_skins', 'fast_load')) {
         if ($Ctx.State.mods.ContainsKey($mid)) { $Ctx.State.mods.Remove($mid) }
     }
     try { Save-InstalledState -StateDir $Ctx.Paths.StateDir -State $Ctx.State } catch {}
@@ -4193,7 +4231,7 @@ function Show-StatusDashboard {
     Write-ColorLine ("  " + (Pick-Lang $lang 'Сейвы:    ' 'Saves:    ') + "$profStr  |  " + (Pick-Lang $lang "Бэкап сейвов: $bakStr" "Save backup: $bakStr")) 'DarkGray'
     Write-ColorLine ("  " + (Pick-Lang $lang 'Источник: ' 'Source:   ') + $srcStr + $(if ($Ctx.Offline) { '  [OFFLINE]' } else { '' })) 'White'
     if ($Ctx.Source -eq 'workshop') {
-        Write-ColorLine ("            " + (Pick-Lang $lang 'DLL-моды (Mod Economy, Dirt Town Radio, Character Skins) в Workshop — guide-only; установка с GitHub Releases.' 'DLL mods (Mod Economy, Dirt Town Radio, Character Skins) on Workshop are guide-only; install from GitHub Releases.')) 'DarkYellow'
+        Write-ColorLine ("            " + (Pick-Lang $lang 'DLL-моды (Mod Economy, Dirt Town Radio, Character Skins, Fast Load) в Workshop — guide-only; установка с GitHub Releases.' 'DLL mods (Mod Economy, Dirt Town Radio, Character Skins, Fast Load) on Workshop are guide-only; install from GitHub Releases.')) 'DarkYellow'
     }
     Write-ColorLine '------------------------------------------------------------------------------' 'DarkCyan'
 
@@ -4484,8 +4522,8 @@ function Start-InteractiveMenu {
                 }
                 if ($Ctx.Source -eq 'workshop') {
                     Write-ColorLine (Pick-Lang $lang `
-                        '  [i] Подсказка: DLL-моды (Mod Economy, Dirt Town Radio, Character Skins) в Steam Workshop работают как guide-only (только гайд) и устанавливаются с GitHub Releases.' `
-                        '  [i] Note: DLL mods (Mod Economy, Dirt Town Radio, Character Skins) on Steam Workshop are guide-only and are installed from GitHub Releases.') 'Yellow'
+                        '  [i] Подсказка: DLL-моды (Mod Economy, Dirt Town Radio, Character Skins, Fast Load) в Steam Workshop работают как guide-only (только гайд) и устанавливаются с GitHub Releases.' `
+                        '  [i] Note: DLL mods (Mod Economy, Dirt Town Radio, Character Skins, Fast Load) on Steam Workshop are guide-only and are installed from GitHub Releases.') 'Yellow'
                     Wait-KeyContinue $lang
                 }
                 [void](Invoke-RefreshAll $Ctx -Quiet)
