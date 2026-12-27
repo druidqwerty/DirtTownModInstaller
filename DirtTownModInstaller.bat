@@ -20,7 +20,7 @@ if "%DTINST_EC%"=="9009" (
 endlocal & exit /b %DTINST_EC%
 ###DTINST_PS_BEGIN###
 # ==============================================================================
-# Dirt Town Mod Installer v2.2.0 (druidqwerty)
+# Dirt Town Mod Installer v2.2.1 (druidqwerty)
 # Plain-text, zero-obfuscation, PowerShell 5.1+ hybrid .bat mod manager & rescue tool
 # Strictly author's mods only: creator == 76561198068633311, AppID == 5275590
 # Source & CI Releases: https://github.com/druidqwerty/DirtTownModInstaller
@@ -57,7 +57,7 @@ public static class DTInstNative {
 }
 
 # --- Constants ---
-$script:AppVersion         = '2.2.0'
+$script:AppVersion         = '2.2.1'
 $script:AuthorName         = 'druidqwerty'
 $script:AuthorSteamId64    = '76561198068633311'
 $script:DirtTownAppId      = 5275590
@@ -198,8 +198,8 @@ $script:EmbeddedCatalogJson = @'
       "id": "fast_load",
       "name_en": "Dirt Town: Fast Load",
       "name_ru": "Ускоритель загрузки (Fast Load)",
-      "description_en": "Accelerates mod preview rendering (~4x faster + per-item hardlink cache), startup data_stamp hashing (4.6s -> <1ms), data.pack mmap & RAM LRU caching, and skips read-only GPU stalls. 100% co-op safe.",
-      "description_ru": "Ускоряет генерацию превью модов (~в 4 раза быстрее + попредметный hardlink-кэш), хэширование data_stamp (4,6 с -> <1 мс), чтение data.pack (PackMmap + LRU) и убирает простои GPU. 100% безопасно для коопа.",
+      "description_en": "Accelerates mod preview rendering (~4x faster + per-item hardlink cache), startup data_stamp hashing (4.6s -> <1ms), data.pack mmap & RAM LRU caching, and skips read-only GPU stalls.",
+      "description_ru": "Ускоряет генерацию превью модов (~в 4 раза быстрее + попредметный hardlink-кэш), хэширование data_stamp (4,6 с -> <1 мс), чтение data.pack (PackMmap + LRU) и убирает простои GPU.",
       "workshop_id": "3864281015",
       "workshop_guide_only": true,
       "github_repo": "druidqwerty/DirtTownFastLoad",
@@ -466,6 +466,7 @@ function Parse-Sha256Sums {
             $hex = $Matches[1].ToLowerInvariant()
             $rel = Normalize-RelKey $Matches[2]
             if ($rel.Length -gt 0) {
+                if ($map.ContainsKey($rel) -and $map[$rel] -ne $hex) { throw "Conflicting SHA-256 entries: $rel" }
                 $map[$rel] = $hex
                 $lrel = $rel.ToLowerInvariant()
                 if (-not $map.ContainsKey($lrel)) {
@@ -778,14 +779,44 @@ function Test-WebView2Runtime {
     return $false
 }
 
+function Assert-ModPath {
+    param([string]$Base, [string]$Relative)
+    $safe = ''
+    if (-not (Test-SafeRelativePath $Relative ([ref]$safe))) { throw "Unsafe mod path: $Relative" }
+    $current = $Base
+    foreach ($part in $safe.Split('/')) {
+        $current = [IO.Path]::Combine($current, $part)
+        try { $attributes = [IO.File]::GetAttributes($current) }
+        catch [IO.FileNotFoundException] { break }
+        catch [IO.DirectoryNotFoundException] { break }
+        if ($attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Linked mod path: $current" }
+    }
+}
+
+function Get-ModTreeFiles {
+    param([string]$Folder)
+    $pending = New-Object 'System.Collections.Generic.Stack[string]'
+    $pending.Push($Folder)
+    while ($pending.Count) {
+        $dir = $pending.Pop()
+        if ([IO.File]::GetAttributes($dir) -band [IO.FileAttributes]::ReparsePoint) { throw "Linked folder: $dir" }
+        foreach ($sub in [IO.Directory]::GetDirectories($dir)) { $pending.Push($sub) }
+        foreach ($file in [IO.Directory]::GetFiles($dir)) {
+            if ([IO.File]::GetAttributes($file) -band [IO.FileAttributes]::ReparsePoint) { throw "Linked file: $file" }
+            $file
+        }
+    }
+}
+
 function Collect-RelativeFilesUnderDir {
     param([string]$RootDir, [string]$RelSubDir)
     $set = New-Object System.Collections.Generic.List[string]
     if ([string]::IsNullOrEmpty($RootDir) -or [string]::IsNullOrEmpty($RelSubDir)) { return @() }
+    Assert-ModPath $RootDir $RelSubDir
     $sub = Join-RelPath $RootDir $RelSubDir
     if (-not [System.IO.Directory]::Exists($sub)) { return @() }
     $rootFull = [System.IO.Path]::GetFullPath($RootDir).TrimEnd('\') + '\'
-    foreach ($f in [System.IO.Directory]::GetFiles($sub, '*', [System.IO.SearchOption]::AllDirectories)) {
+    foreach ($f in (Get-ModTreeFiles $sub)) {
         $full = [System.IO.Path]::GetFullPath($f)
         if ($full.StartsWith($rootFull, [System.StringComparison]::OrdinalIgnoreCase)) {
             $rel = Normalize-RelKey ($full.Substring($rootFull.Length))
@@ -1642,15 +1673,19 @@ function Merge-RemoteCatalog {
             $replaced = $false
             for ($i = 0; $i -lt $Catalog.Mods.Count; $i++) {
                 if ($Catalog.Mods[$i].id -eq $spec.id) {
-                    if ($null -eq $rm.PSObject.Properties['workshop_guide_only']) {
-                        $spec.workshop_guide_only = [bool]$Catalog.Mods[$i].workshop_guide_only
+                    # Remote descriptions may change; install targets and guards ship with the BAT.
+                    foreach ($field in @('name_en','name_ru','description_en','description_ru')) {
+                        if ($spec[$field] -ne '') { $Catalog.Mods[$i][$field] = $spec[$field] }
                     }
-                    $Catalog.Mods[$i] = $spec
                     $replaced = $true
                     break
                 }
             }
-            if (-not $replaced) { $Catalog.Mods.Add($spec) }
+            if (-not $replaced -and $spec.id -match '^[a-z0-9_-]+$' -and $spec.workshop_id -match '^[0-9]+$') {
+                $spec.install_type = 'discovered_remote'
+                $spec.github_repo = ''
+                $Catalog.Mods.Add($spec)
+            }
         }
         return $true
     } catch {
@@ -1896,7 +1931,7 @@ function Update-ValidatedPaths {
 }
 
 function Find-AutoDetectedPaths {
-    param([string]$ScriptPath = '')
+    param([string]$ScriptPath = '', [switch]$ExplicitPaths)
     $localAppData = $env:LOCALAPPDATA
     if ([string]::IsNullOrEmpty($localAppData)) {
         try { $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData) } catch { $localAppData = [System.IO.Path]::GetTempPath() }
@@ -1916,6 +1951,7 @@ function Find-AutoDetectedPaths {
         BranchInfo       = $null
     }
 
+    if ($ExplicitPaths) { return $res }
     $inferredSteamApps = Infer-SteamAppsFromScriptPath $ScriptPath
     if ($inferredSteamApps -ne '') {
         $res.SteamRoot = [System.IO.Path]::GetDirectoryName($inferredSteamApps.TrimEnd('\'))
@@ -2066,12 +2102,13 @@ function Find-LocalBundleInfo {
     }
 
     $appId = Get-PropInt64 $raw 'app_id' 0
-    if ($appId -ne 0 -and $appId -ne $script:DirtTownAppId) {
+    if ((Get-PropInt64 $raw 'schema_version' 0) -ne 1) { $info.Error = 'Unsupported PACK_MANIFEST.json schema'; return $info }
+    if ($appId -ne $script:DirtTownAppId) {
         $info.Error = "PACK_MANIFEST.json app_id mismatch (expected $($script:DirtTownAppId), got $appId)."
         return $info
     }
     $author = (Get-PropString $raw 'author' '').Trim()
-    if ($author -ne '' -and -not $author.Equals($script:AuthorName, [System.StringComparison]::OrdinalIgnoreCase)) {
+    if (-not $author.Equals($script:AuthorName, [System.StringComparison]::OrdinalIgnoreCase)) {
         $info.Error = "PACK_MANIFEST.json author mismatch (expected '$($script:AuthorName)', got '$author')."
         return $info
     }
@@ -2081,7 +2118,15 @@ function Find-LocalBundleInfo {
     $info.Author      = $author
     $info.AppId       = $appId
 
-    $rootSums = Read-DirSha256Sums $bundleDir
+    try {
+        $sumFile = [IO.Path]::Combine($bundleDir, 'SHA256SUMS.txt')
+        $rootSums = Parse-Sha256Sums ([IO.File]::ReadAllText($sumFile, $script:Utf8NoBom))
+        if ($rootSums.Count -eq 0) { throw 'Missing SHA-256 entries' }
+    } catch { $info.Error = $_.Exception.Message; return $info }
+    if ($rootSums.ContainsKey('PACK_MANIFEST.json') -and $rootSums['PACK_MANIFEST.json'] -ne (Get-FileSha256 $manifestPath)) {
+        $info.HashConflict = $true
+        $info.Conflicts.Add('PACK_MANIFEST.json')
+    }
     $info.RootSums = $rootSums
 
     $modsObj = Get-Prop $raw 'mods' $null
@@ -2117,6 +2162,7 @@ function Find-LocalBundleInfo {
             $info.Error = "Unsafe mod root path in PACK_MANIFEST.json for '$modId': '$rawRoot'"
             return $info
         }
+        try { Assert-ModPath $bundleDir $safeRoot } catch { $info.Error = $_.Exception.Message; return $info }
         $rootAbs = Join-RelPath $bundleDir $safeRoot
         if (-not (Test-PathStartsWithDir $rootAbs $bundleDir)) {
             $info.Error = "Mod root escapes bundle directory for '$modId': '$rawRoot'"
@@ -2159,24 +2205,11 @@ function Find-LocalBundleInfo {
         }
 
         $rootPrefix = $safeRoot + '/'
-        foreach ($rk in $rootSums.Keys) {
-            if (-not $rk.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
-            $subRaw = $rk.Substring($rootPrefix.Length)
-            $subSafe = ''
-            if (-not (Test-SafeRelativePath $subRaw ([ref]$subSafe))) { continue }
-            $rHex = ([string]$rootSums[$rk]).Trim().ToLowerInvariant()
-            if ($rHex -notmatch '^[0-9a-f]{64}$') { continue }
-            $lk = $subSafe.ToLowerInvariant()
-            if ($ciLookup.ContainsKey($lk)) {
-                if ($ciLookup[$lk] -ne $rHex) {
-                    $info.HashConflict = $true
-                    $cMsg = "$modId/$subSafe (manifest=$($ciLookup[$lk].Substring(0,12)) vs SHA256SUMS=$($rHex.Substring(0,12)))"
-                    if (-not $info.Conflicts.Contains($cMsg)) { $info.Conflicts.Add($cMsg) }
-                }
-            } else {
-                $ciLookup[$lk] = $rHex
-                $modSums[$subSafe] = $rHex
-                if (-not $modSums.ContainsKey($lk)) { $modSums[$lk] = $rHex }
+        # GameFolder is shared: only the manifest for this mod can authorize files.
+        foreach ($key in $modSums.Keys) {
+            if ($rootSums[$rootPrefix + $key] -ne $modSums[$key]) {
+                $info.HashConflict = $true
+                $info.Conflicts.Add("$modId/$key (missing or conflicting SHA256SUMS entry)")
             }
         }
 
@@ -2315,6 +2348,7 @@ function Backup-SingleFile {
     $backupRel = "files/$TargetRoot/$normRel"
     $dstFile = Join-RelPath $BackupDir $backupRel
     Copy-FileAtomic -SrcPath $SrcFile -DstPath $dstFile
+    if ((Get-FileSha256 $dstFile) -ne $hash) { throw "Backup verification failed: $normRel" }
     $fi = New-Object System.IO.FileInfo($SrcFile)
     $Manifest.saved_files.Add(@{
         target_root     = $TargetRoot
@@ -2362,6 +2396,8 @@ function Save-BackupManifest {
         created_profile_files = [string[]]$Manifest.created_profile_files.ToArray()
         created_profile_dirs  = [string[]]$Manifest.created_profile_dirs.ToArray()
     }
+    $obj.created_utc_ticks = [DateTime]::UtcNow.Ticks
+    $obj.written_hashes = Get-Prop $Manifest 'written_hashes' @{}
     $path = [System.IO.Path]::Combine($BackupDir, 'backup_manifest.json')
     Write-TextFileAtomic -DstPath $path -Text ($obj | ConvertTo-Json -Depth 10)
 }
@@ -2396,6 +2432,8 @@ function Load-BackupManifest {
             created_game_dirs     = @(Get-PropStringArray $raw 'created_game_dirs')
             created_profile_files = @(Get-PropStringArray $raw 'created_profile_files')
             created_profile_dirs  = @(Get-PropStringArray $raw 'created_profile_dirs')
+            created_utc_ticks     = Get-PropInt64 $raw 'created_utc_ticks' ([IO.File]::GetLastWriteTimeUtc($path).Ticks)
+            written_hashes        = Get-Prop $raw 'written_hashes' $null
             backup_dir            = $BackupDir
         }
     } catch {
@@ -2412,7 +2450,7 @@ function Get-BackupList {
         $m = Load-BackupManifest $dir
         if ($null -ne $m) { $list.Add($m) }
     }
-    $sorted = @($list | Sort-Object -Property @{ Expression = { $_.id }; Descending = $true })
+    $sorted = @($list | Sort-Object -Property @{ Expression = { $_.created_utc_ticks }; Descending = $true }, @{ Expression = { $_.id }; Descending = $true })
     return [object[]]$sorted
 }
 
@@ -2628,7 +2666,7 @@ function Invoke-EvaluateSingleMod {
                 $bundleMatchesLocal = $false
                 if ([System.IO.Directory]::Exists($bMod.RootAbs)) {
                     $bSrcFull = [System.IO.Path]::GetFullPath($bMod.RootAbs).TrimEnd('\') + '\'
-                    $bRelList = @(foreach ($bf in [System.IO.Directory]::GetFiles($bMod.RootAbs, '*', [System.IO.SearchOption]::AllDirectories)) {
+                    $bRelList = @(foreach ($bf in (Get-ModTreeFiles $bMod.RootAbs)) {
                         Normalize-RelKey ([System.IO.Path]::GetFullPath($bf).Substring($bSrcFull.Length))
                     })
                     if ($bRelList.Count -gt 0) {
@@ -2760,7 +2798,7 @@ function Invoke-EvaluateSingleMod {
         }
 
         $bSumHash = Get-ExpectedHash $bundleSums $rel
-        $bundleHashForKnown = if ($bSumHash -ne '') { $bSumHash } else { $bDiskHash }
+        $bundleHashForKnown = if ($useBundle -and -not $bInfo.HashConflict -and $bSumHash -eq $bDiskHash) { $bSumHash } else { '' }
         $bundleNormForKnown = if ($isCfg -and $bDiskNorm -ne '' -and ($bSumHash -eq '' -or $bDiskHash -eq $bSumHash -or $bDiskNorm -eq $bSumHash)) { $bDiskNorm } else { '' }
 
         if ($useBundleFiles -and ($bExists -or $bSumHash -ne '')) {
@@ -3105,6 +3143,59 @@ function Invoke-RefreshAll {
 # 10. Core Operations: Install/Update, Uninstall, Rollback, Diagnose & Repair
 # ==============================================================================
 
+# Only this known migration may retire an asset. Missing entries alone never imply deletion.
+$script:G350ParkHash = 'b30aa07ff55cb44b2aaae4326dc56774d8589c04ddf306385882140e483f936b'
+# SHA-256 of 53 ordinal-sorted destination paths (UTF-8, LF separators, no trailing LF).
+$script:G350Inventory132 = '700394c018bedfcb2d064be79a8271819c5b8b24e2ccaa3242a38be53df95ed2'
+
+function Get-InventoryDigest {
+    param([string[]]$Names)
+    [Array]::Sort($Names, [StringComparer]::Ordinal)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = $script:Utf8NoBom.GetBytes(($Names -join "`n"))
+        return [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '').ToLowerInvariant()
+    } finally { $sha.Dispose() }
+}
+
+function Get-RetiredG350Asset {
+    param($Ctx, $SourceHashes)
+    $rel = 'mods/dq_g350d_45/g350d_park.wav'
+    if (-not $Ctx.State.mods.ContainsKey('g350d_pack')) { return $null }
+    $prior = $Ctx.State.mods['g350d_pack']
+    if ($prior.version_tag -notmatch '^v?1\.3\.1$' -or $prior.files.Count -ne 54 -or
+        -not $prior.files.ContainsKey($rel) -or $prior.files[$rel].sha256 -ne $script:G350ParkHash -or
+        $SourceHashes.Count -ne 53 -or $SourceHashes.ContainsKey($rel) -or
+        (Get-InventoryDigest @($SourceHashes.Keys)) -ne $script:G350Inventory132) { return $null }
+    foreach ($key in $SourceHashes.Keys) { if (-not $prior.files.ContainsKey($key)) { return $null } }
+    # The state directory can be shared between profiles. Confirm the last operation's root.
+    $last = Get-BackupList $Ctx.Paths.StateDir | Where-Object { $_.mod_id -eq 'g350d_pack' } | Select-Object -First 1
+    if ($null -eq $last -or $last.action -notin @('install','update') -or -not $last.profile_dir -or
+        [IO.Path]::GetFullPath($last.profile_dir).TrimEnd('\') -ne [IO.Path]::GetFullPath($Ctx.Paths.ProfileDir).TrimEnd('\')) { return $null }
+    if ($rel -notin $last.created_profile_files -and -not ($last.saved_files | Where-Object { $_.target_root -eq 'profile' -and $_.rel_path -eq $rel })) { return $null }
+    Assert-ModPath $Ctx.Paths.ProfileDir $rel
+    $path = Join-RelPath $Ctx.Paths.ProfileDir $rel
+    if (-not [IO.File]::Exists($path) -or (Get-FileSha256 $path) -ne $script:G350ParkHash) { return $null }
+    return @{ Path = $path; Rel = $rel; Hash = $script:G350ParkHash }
+}
+
+function Test-BundleBatch {
+    param($Ctx, $Selection)
+    if ($Ctx.Source -ne 'bundle') { return $true }
+    $probe = $Ctx.Clone()
+    $probe.DryRun = $true
+    foreach ($ev in $Selection) {
+        if ($ev.Spec.install_type -eq 'native_workshop_mod' -and $ev.Status -eq 'ManagedBySteam' -and -not $Ctx.ForceLocalNative) { continue }
+        $check = Invoke-InstallOrUpdateMod -Ctx $probe -ModId $ev.Spec.id
+        if (-not $check.Success) {
+            Write-ColorLine ("[$($ev.Spec.id)] " + $check.Message) 'Red'
+            Write-ColorLine (Pick-Lang $Ctx.Lang 'Установка набора отменена до записи. Проверьте архив или выберите моды по одному.' 'Bundle preflight failed before installation. Check the pack or install individual mods.') 'Yellow'
+            return $false
+        }
+    }
+    return $true
+}
+
 function Invoke-InstallOrUpdateMod {
     param($Ctx, [string]$ModId, [bool]$Interactive = $false)
     $res = @{ Success = $false; Skipped = $false; ForeignBlocked = $false; BranchBlocked = $false; DuplicateBlocked = $false; Message = ''; BackupDir = '' }
@@ -3323,6 +3414,10 @@ function Invoke-InstallOrUpdateMod {
                     "Mod directory for '$($spec.id)' not found in local bundle ($($bMod.Root)). Installation aborted (fail-closed)."
                 return $res
             }
+            $requiredRoot = if ($spec.install_type -eq 'native_workshop_mod') { "UserModsFolder/$($spec.native_mod_folder)" } else { 'GameFolder' }
+            if ($bMod.Root -ne $requiredRoot -or $bMod.Repo -ne $spec.github_repo) {
+                throw "PACK_MANIFEST.json: repo/root mismatch for $($spec.id)"
+            }
             $expectedSums = $bMod.Sha256Sums
             if ($spec.install_type -eq 'game_root_files' -or $spec.install_type -eq 'game_root_and_dir') {
                 foreach ($reqFile in $spec.files) {
@@ -3405,6 +3500,9 @@ function Invoke-InstallOrUpdateMod {
                 $gh.Sha256Sums = $parsedSums
             }
 
+            if (($spec.install_type -ne 'native_workshop_mod' -or $gh.Sha256SumsUrl -ne '') -and (Get-ExpectedHash $expectedSums $gh.ZipAssetName) -eq '') {
+                throw "Missing required SHA-256 for $($gh.ZipAssetName) (fail-closed)"
+            }
             $tempRoot = [System.IO.Path]::Combine($Ctx.Paths.StateDir, 'tmp', "$($spec.id)_$((Get-Date).ToString('yyyyMMdd-HHmmss'))_$PID")
             [void][System.IO.Directory]::CreateDirectory($tempRoot)
             $zipPath = [System.IO.Path]::Combine($tempRoot, 'release.zip')
@@ -3446,7 +3544,7 @@ function Invoke-InstallOrUpdateMod {
                 return $res
             }
             $srcFull = [System.IO.Path]::GetFullPath($sourceRoot).TrimEnd('\') + '\'
-            foreach ($f in [System.IO.Directory]::GetFiles($sourceRoot, '*', [System.IO.SearchOption]::AllDirectories)) {
+            foreach ($f in (Get-ModTreeFiles $sourceRoot)) {
                 $relStr = Normalize-RelKey ([System.IO.Path]::GetFullPath($f).Substring($srcFull.Length))
                 $dstRel = "mods/$($spec.native_mod_folder)/$relStr"
                 $plan.Add(@{ SrcPath = $f; TargetRoot = 'profile'; DstRelPath = $dstRel; SrcRelKey = $relStr })
@@ -3483,14 +3581,25 @@ function Invoke-InstallOrUpdateMod {
             }
         }
 
+        if ($effectiveSource -eq 'bundle') {
+            foreach ($cfg in $spec.text_config_files) {
+                if (-not $expectedSums.ContainsKey($cfg)) { throw "Missing required SHA-256 for $cfg (fail-closed)" }
+            }
+            if ($plan.Count -ne $expectedSums.Count) { throw "PACK_MANIFEST.json: missing or extra files for $ModId (fail-closed)" }
+        }
         # Verify source files against SHA256SUMS.txt
         $sourceHashes = @{}
         foreach ($item in $plan) {
+            $baseRoot = if ($item.TargetRoot -eq 'profile') { $Ctx.Paths.ProfileDir } else { $Ctx.Paths.GameDir }
+            Assert-ModPath $baseRoot $item.DstRelPath
+            Assert-ModPath $sourceRoot $item.SrcRelKey
+            if ([IO.Directory]::Exists((Join-RelPath $baseRoot $item.DstRelPath))) { throw "Folder at file destination: $($item.DstRelPath)" }
             $actualHash = Get-FileSha256 $item.SrcPath
             $expHash = Get-ExpectedHash $expectedSums $item.SrcRelKey
+            if ($effectiveSource -eq 'bundle' -and $expHash -eq '') { throw "Missing required SHA-256 for $($item.SrcRelKey) (fail-closed)" }
             if ($expHash -ne '' -and $actualHash -ne $expHash) {
                 $okCfgNorm = $false
-                if (Test-SpecIsTextConfig $spec $item.DstRelPath) {
+                if ($effectiveSource -ne 'bundle' -and (Test-SpecIsTextConfig $spec $item.DstRelPath)) {
                     $normHash = Get-FileSha256NormalizedLf $item.SrcPath
                     if ($normHash -eq $expHash) { $okCfgNorm = $true }
                 }
@@ -3503,11 +3612,18 @@ function Invoke-InstallOrUpdateMod {
             $sourceHashes[$item.DstRelPath] = $actualHash
         }
 
+        $retired = $null
+        if ($spec.id -eq 'g350d_pack' -and $versionTag -match '^v?1\.3\.2$' -and
+            (($effectiveSource -eq 'bundle' -and $bMod.Tag -eq $versionTag) -or
+             ($effectiveSource -eq 'github' -and $gh.ZipAssetName -ne '' -and $expZipHash -ne ''))) {
+            $retired = Get-RetiredG350Asset $Ctx $sourceHashes
+        }
         if ($Ctx.DryRun) {
             $res.Success = $true
             $res.Message = Pick-Lang $Ctx.Lang `
                 "[DRY-RUN] План установки $($spec.id): $($plan.Count) файл(ов) (источник: $sourceLabel)." `
                 "[DRY-RUN] Install plan for $($spec.id): $($plan.Count) file(s) (source: $sourceLabel)."
+            if ($retired) { $res.Message += Pick-Lang $Ctx.Lang ' Бэкап и удаление: g350d_park.wav.' ' Back up and remove: g350d_park.wav.' }
             return $res
         }
 
@@ -3517,6 +3633,7 @@ function Invoke-InstallOrUpdateMod {
         $manifest = @{
             id                    = [System.IO.Path]::GetFileName($backupDir)
             timestamp             = Format-UnixTime (Get-CurrentUnixTime)
+            written_hashes        = $sourceHashes
             action                = $actionName
             mod_id                = $spec.id
             game_dir              = $Ctx.Paths.GameDir
@@ -3563,6 +3680,10 @@ function Invoke-InstallOrUpdateMod {
                 }
             }
         }
+        if ($retired) {
+            Backup-SingleFile $retired.Path 'profile' $retired.Rel $backupDir $manifest
+            if ($manifest.saved_files[$manifest.saved_files.Count - 1].sha256 -ne $retired.Hash) { throw 'g350d_park.wav changed during backup' }
+        }
         foreach ($d in $createdGameDirSet)    { $manifest.created_game_dirs.Add($d) }
         foreach ($d in $createdProfileDirSet) { $manifest.created_profile_dirs.Add($d) }
 
@@ -3596,22 +3717,31 @@ function Invoke-InstallOrUpdateMod {
                     size        = [int64]$fi.Length
                 }
             }
+            if ($retired) {
+                Assert-ModPath $Ctx.Paths.ProfileDir $retired.Rel
+                if ((Get-FileSha256 $retired.Path) -ne $retired.Hash) { throw 'g350d_park.wav changed during update' }
+                [IO.File]::Delete($retired.Path)
+            }
         } catch {
             $copyErr = $_.Exception.Message
-            [void](Invoke-RollbackBackup -Ctx $Ctx -BackupRef $backupDir -RestoreSaves $false)
-            $res.Message = (Pick-Lang $Ctx.Lang 'Ошибка копирования (выполнен автоматический откат): ' 'Copy error (automatic rollback completed): ') + $copyErr
+            $res.Message = $copyErr + ' | ' + (Invoke-AutoRollback $Ctx $backupDir)
             return $res
         }
 
         # Step 3: Persist installed_state.json
         $Ctx.State.mods[$spec.id] = $newRec
-        try { Save-InstalledState -StateDir $Ctx.Paths.StateDir -State $Ctx.State } catch {}
+        try { Save-InstalledState -StateDir $Ctx.Paths.StateDir -State $Ctx.State } catch {
+            $res.Message = $_.Exception.Message + ' | ' + (Invoke-AutoRollback $Ctx $backupDir)
+            $Ctx.State = Load-InstalledState $Ctx.Paths.StateDir
+            return $res
+        }
 
         $res.Success = $true
         $modTitle = Pick-Lang $Ctx.Lang $spec.name_ru $spec.name_en
         $res.Message = Pick-Lang $Ctx.Lang `
             "Успешно установлено ($modTitle): $($plan.Count) файл(ов). Бэкап: $($manifest.id)" `
             "Successfully installed ($modTitle): $($plan.Count) file(s). Backup: $($manifest.id)"
+        if ($retired) { $res.Message += Pick-Lang $Ctx.Lang ' Удалён устаревший g350d_park.wav.' ' Removed obsolete g350d_park.wav.' }
         return $res
     } catch {
         $res.Message = $_.Exception.Message
@@ -3666,6 +3796,7 @@ function Invoke-UninstallMod {
     }
 
     $toRemove = New-Object System.Collections.Generic.List[object]
+    $tracked = if ($Ctx.State.mods.ContainsKey($spec.id)) { $Ctx.State.mods[$spec.id].files } else { $null }
     $dirsToPruneSet = New-Object System.Collections.Generic.HashSet[string]([System.StringComparer]::OrdinalIgnoreCase)
 
     $collectPruneDirs = {
@@ -3682,16 +3813,6 @@ function Invoke-UninstallMod {
                 $cur = [System.IO.Path]::GetDirectoryName($cur)
             }
         }
-        $rootAbs = Join-RelPath $BaseRoot $normRoot
-        if ([System.IO.Directory]::Exists($rootAbs)) {
-            $baseFull = [System.IO.Path]::GetFullPath($BaseRoot).TrimEnd('\') + '\'
-            foreach ($sub in [System.IO.Directory]::GetDirectories($rootAbs, '*', [System.IO.SearchOption]::AllDirectories)) {
-                $full = [System.IO.Path]::GetFullPath($sub)
-                if ($full.StartsWith($baseFull, [System.StringComparison]::OrdinalIgnoreCase)) {
-                    [void]$dirsToPruneSet.Add((Normalize-RelKey $full.Substring($baseFull.Length)))
-                }
-            }
-        }
     }
 
     if ($spec.install_type -eq 'native_workshop_mod') {
@@ -3702,9 +3823,10 @@ function Invoke-UninstallMod {
         $relDir = "mods/$($spec.native_mod_folder)"
         $files = @(Collect-RelativeFilesUnderDir -RootDir $Ctx.Paths.ProfileDir -RelSubDir $relDir)
         foreach ($f in $files) {
+            if ($null -ne $tracked -and -not $tracked.ContainsKey($f)) { continue }
             $toRemove.Add(@{ TargetRoot = 'profile'; RelPath = $f; AbsPath = (Join-RelPath $Ctx.Paths.ProfileDir $f) })
         }
-        if ($files.Count -gt 0) { & $collectPruneDirs $Ctx.Paths.ProfileDir $relDir $files }
+        if ($toRemove.Count -gt 0) { & $collectPruneDirs $Ctx.Paths.ProfileDir $relDir @($toRemove | ForEach-Object { $_.RelPath }) }
     } else {
         if (-not $Ctx.Paths.GameDirValid) {
             $res.Message = Pick-Lang $Ctx.Lang 'Папка Dirt Town не найдена.' 'Dirt Town folder not found.'
@@ -3723,6 +3845,7 @@ function Invoke-UninstallMod {
             $remDirFiles = New-Object System.Collections.Generic.List[string]
             foreach ($f in $files) {
                 if (Test-SpecIsProtectedFile $spec $f) { continue }
+                if ($null -ne $tracked -and -not $tracked.ContainsKey($f)) { continue }
                 $toRemove.Add(@{ TargetRoot = 'game'; RelPath = $f; AbsPath = (Join-RelPath $Ctx.Paths.GameDir $f) })
                 $remDirFiles.Add($f)
             }
@@ -3776,8 +3899,7 @@ function Invoke-UninstallMod {
         }
     } catch {
         $delErr = $_.Exception.Message
-        [void](Invoke-RollbackBackup -Ctx $Ctx -BackupRef $backupDir -RestoreSaves $false)
-        $res.Message = (Pick-Lang $Ctx.Lang 'Ошибка удаления (выполнен откат): ' 'Delete error (rolled back): ') + $delErr
+        $res.Message = $delErr + ' | ' + (Invoke-AutoRollback $Ctx $backupDir)
         return $res
     }
 
@@ -3801,6 +3923,16 @@ function Invoke-UninstallMod {
     return $res
 }
 
+function Invoke-AutoRollback {
+    param($Ctx, $BackupDir)
+    try {
+        $result = Invoke-RollbackBackup -Ctx $Ctx -BackupRef $BackupDir -RestoreSaves $false
+        if ($result.Success) { return $result.Message }
+        $reason = $result.Message
+    } catch { $reason = $_.Exception.Message }
+    return (Pick-Lang $Ctx.Lang 'Откат не завершён! Бэкап: ' 'Rollback incomplete! Backup: ') + "$BackupDir ($reason)"
+}
+
 function Resolve-BackupPath {
     param([string]$StateDir, [string]$BackupRef)
     if ([string]::IsNullOrWhiteSpace($BackupRef)) { return '' }
@@ -3808,6 +3940,45 @@ function Resolve-BackupPath {
     $cand = [System.IO.Path]::Combine($StateDir, 'backups', $BackupRef)
     if ([System.IO.Directory]::Exists($cand)) { return $cand }
     return $BackupRef
+}
+
+function Assert-RollbackTarget {
+    param($Ctx, $Manifest, $Spec, $Root, $Kind, $Rel, $OriginalHash = '', [switch]$Directory)
+    $safe = ''
+    if (-not (Test-SafeRelativePath $Rel ([ref]$safe)) -or $Kind -notin @('game','profile') -or [string]::IsNullOrWhiteSpace($Root)) {
+        throw "Unsafe rollback target: $Kind/$Rel"
+    }
+    $priorRoot = $Manifest[$Kind + '_dir']
+    if (-not $priorRoot -or [IO.Path]::GetFullPath($Root).TrimEnd('\') -ne [IO.Path]::GetFullPath($priorRoot).TrimEnd('\')) {
+        throw "Backup belongs to another $Kind folder: $priorRoot"
+    }
+    $isSave = $Kind -eq 'profile' -and (Test-IsProfileSavePath $safe)
+    $allowed = $false
+    if ($isSave) {
+        $allowed = $OriginalHash -ne '' -and $Manifest.includes_saves
+    } elseif ($Manifest.mod_id -eq 'all_dlls') {
+        $allowed = $Kind -eq 'game' -and $OriginalHash -ne '' -and $safe -in @('VERSION.dll','WINMM.dll','DirtRadio.exe','dxgi.dll','WinPixEventRuntime.dll')
+    } elseif ($Spec.install_type -eq 'native_workshop_mod') {
+        $prefix = "mods/$($Spec.native_mod_folder)"
+        $allowed = $Kind -eq 'profile' -and ($safe.StartsWith("$prefix/", [StringComparison]::OrdinalIgnoreCase) -or ($Directory -and $safe -in @('mods',$prefix)))
+    } elseif ($Kind -eq 'game' -and -not (Test-SpecIsProtectedFile $Spec $safe)) {
+        $allowed = -not $Directory -and $safe -in $Spec.files
+        foreach ($d in $Spec.directories) {
+            if (($Directory -and $safe -eq $d) -or $safe.StartsWith("$d/", [StringComparison]::OrdinalIgnoreCase)) { $allowed = $true }
+        }
+    }
+    if (-not $allowed) { throw "Unexpected rollback target: $Kind/$safe" }
+    Assert-ModPath $Root $safe
+    $dst = Join-RelPath $Root $safe
+    if ($Directory -or $isSave -or -not [IO.File]::Exists($dst)) { return }
+    $actual = Get-FileSha256 $dst
+    if ($actual -eq $OriginalHash) { return }
+    $written = Get-PropString $Manifest.written_hashes $safe ''
+    if ($null -eq $Manifest.written_hashes -and $Ctx.State.mods.ContainsKey($Manifest.mod_id)) {
+        $record = $Ctx.State.mods[$Manifest.mod_id].files
+        if ($record.ContainsKey($safe)) { $written = $record[$safe].sha256 }
+    }
+    if ($actual -ne $written) { throw "Rollback blocked: file changed after backup / файл изменён после бэкапа: $safe" }
 }
 
 function Invoke-RollbackBackup {
@@ -3829,8 +4000,24 @@ function Invoke-RollbackBackup {
         return $res
     }
 
-    $gameRoot    = if (-not [string]::IsNullOrEmpty($Ctx.Paths.GameDir))    { $Ctx.Paths.GameDir }    else { $manifest.game_dir }
-    $profileRoot = if (-not [string]::IsNullOrEmpty($Ctx.Paths.ProfileDir)) { $Ctx.Paths.ProfileDir } else { $manifest.profile_dir }
+    $gameRoot = $Ctx.Paths.GameDir
+    $profileRoot = $Ctx.Paths.ProfileDir
+    try {
+        $spec = Find-CatalogModById (Load-EmbeddedCatalog) $manifest.mod_id
+        if ($manifest.mod_id -ne 'all_dlls' -and ($null -eq $spec -or $spec.install_type -eq 'self_tool')) { throw 'Unknown backup mod' }
+        foreach ($kind in @('game','profile')) {
+            $root = if ($kind -eq 'game') { $gameRoot } else { $profileRoot }
+            foreach ($rel in $manifest["created_${kind}_files"]) { Assert-RollbackTarget $Ctx $manifest $spec $root $kind $rel }
+            foreach ($rel in $manifest["created_${kind}_dirs"]) { Assert-RollbackTarget $Ctx $manifest $spec $root $kind $rel -Directory }
+        }
+        foreach ($rec in $manifest.saved_files) {
+            if ($rec.sha256 -notmatch '^[0-9a-f]{64}$' -or $rec.backup_rel_path -ne "files/$($rec.target_root)/$($rec.rel_path)") { throw 'Invalid backup path or SHA-256' }
+            if ($rec.target_root -eq 'profile' -and (Test-IsProfileSavePath $rec.rel_path) -and -not $RestoreSaves) { continue }
+            $root = if ($rec.target_root -eq 'profile') { $profileRoot } else { $gameRoot }
+            Assert-RollbackTarget $Ctx $manifest $spec $root $rec.target_root $rec.rel_path $rec.sha256
+            Assert-ModPath $backupDir $rec.backup_rel_path
+        }
+    } catch { $res.Message = $_.Exception.Message; return $res }
 
     # Phase 1: Integrity verify EVERY backup file BEFORE touching disk
     $filesToRestore = New-Object System.Collections.Generic.List[object]
@@ -3871,6 +4058,7 @@ function Invoke-RollbackBackup {
         }
         $srcAbs = Join-RelPath $backupDir $rec.backup_rel_path
         $dstAbs = Join-RelPath $baseRoot $safeRel
+        if ([IO.File]::Exists($dstAbs) -and (Get-FileSha256 $dstAbs) -eq $rec.sha256) { continue }
         Copy-FileAtomic -SrcPath $srcAbs -DstPath $dstAbs
         $restoredHash = Get-FileSha256 $dstAbs
         if ($rec.sha256 -ne '' -and $restoredHash -ne $rec.sha256) {
@@ -3994,7 +4182,7 @@ function Invoke-Diagnose {
         $spec = Find-CatalogModById $Ctx.Catalog $ds.ModId
         $stateRec = if ($Ctx.State.mods.ContainsKey($ds.ModId)) { $Ctx.State.mods[$ds.ModId] } else { $null }
         $diagBInfo = Get-Prop $Ctx 'BundleInfo' $null
-        $diagBHash = if ($null -ne $diagBInfo -and $diagBInfo.Valid -and $diagBInfo.Mods.ContainsKey($ds.ModId)) { Get-ExpectedHash $diagBInfo.Mods[$ds.ModId].Sha256Sums $ds.File } else { '' }
+        $diagBHash = if ($null -ne $diagBInfo -and $diagBInfo.Valid -and -not $diagBInfo.HashConflict -and $diagBInfo.Mods.ContainsKey($ds.ModId)) { Get-ExpectedHash $diagBInfo.Mods[$ds.ModId].Sha256Sums $ds.File } else { '' }
         $isKnown = Test-IsKnownModFile -Spec $spec -RelPath $ds.File -GameFilePath $abs -GameHash $hash -GameNormHash '' -WsHash '' -WsNormHash '' -GhHash '' -StateRec $stateRec -IsTextConfig $false -BundleHash $diagBHash
 
         if ($ds.File -eq 'dxgi.dll' -and (Test-IsBrokenDxgiHash $hash)) {
@@ -4016,8 +4204,8 @@ function Invoke-Diagnose {
     }
     if ($dxgiPresent -and $Ctx.Paths.GameDirValid) {
         $skinFiles = @(Collect-RelativeFilesUnderDir $Ctx.Paths.GameDir 'character_skins')
-        if ($skinFiles.Count -eq 0) {
-            Write-ColorLine ("  [WARN] " + (Pick-Lang $lang 'dxgi.dll установлен, но папка character_skins/ пуста или отсутствует.' 'dxgi.dll is installed, but character_skins/ directory is empty or missing.')) 'Yellow'
+        if ($skinFiles -notcontains 'character_skins/skins.toml' -or -not ($skinFiles -match '\.skin$')) {
+            Write-ColorLine ("  [WARN] " + (Pick-Lang $lang 'dxgi.dll установлен, но в character_skins/ нет skins.toml или файлов .skin.' 'dxgi.dll is installed, but character_skins/ lacks skins.toml or .skin files.')) 'Yellow'
             $issues.Add('missing_skins_assets')
             if (-not $brokenMods.Contains('character_skins')) { $brokenMods.Add('character_skins') }
         }
@@ -4097,7 +4285,7 @@ function Invoke-RepairClean {
         $spec = Find-CatalogModById $Ctx.Catalog $t.ModId
         $stateRec = if ($Ctx.State.mods.ContainsKey($t.ModId)) { $Ctx.State.mods[$t.ModId] } else { $null }
         $cleanBInfo = Get-Prop $Ctx 'BundleInfo' $null
-        $cleanBHash = if ($null -ne $cleanBInfo -and $cleanBInfo.Valid -and $cleanBInfo.Mods.ContainsKey($t.ModId)) { Get-ExpectedHash $cleanBInfo.Mods[$t.ModId].Sha256Sums $t.File } else { '' }
+        $cleanBHash = if ($null -ne $cleanBInfo -and $cleanBInfo.Valid -and -not $cleanBInfo.HashConflict -and $cleanBInfo.Mods.ContainsKey($t.ModId)) { Get-ExpectedHash $cleanBInfo.Mods[$t.ModId].Sha256Sums $t.File } else { '' }
         $isKnown = Test-IsKnownModFile -Spec $spec -RelPath $t.File -GameFilePath $abs -GameHash $hash -GameNormHash '' -WsHash '' -WsNormHash '' -GhHash '' -StateRec $stateRec -IsTextConfig $false -BundleHash $cleanBHash
 
         if (-not $isKnown -and -not $Ctx.AllowForeign) {
@@ -4121,7 +4309,7 @@ function Invoke-RepairClean {
         $extra = if ($skippedForeign.Count -gt 0) {
             Pick-Lang $Ctx.Lang (" (пропущены чужие файлы: " + ($skippedForeign -join ', ') + ")") (" (skipped foreign files: " + ($skippedForeign -join ', ') + ")")
         } else { '' }
-        $res.Message = (Pick-Lang $Ctx.Lang 'DLL-моды автора уже отсутствуют — игра готова к 100% ванильному запуску' 'No author mod DLLs found — game is already clean for vanilla launch') + $extra + '.'
+        $res.Message = (Pick-Lang $Ctx.Lang 'Распознанных DLL-модов автора нет' 'No recognized author mod DLLs found') + $extra + '.'
         return $res
     }
 
@@ -4166,8 +4354,7 @@ function Invoke-RepairClean {
         }
     } catch {
         $delErr = $_.Exception.Message
-        [void](Invoke-RollbackBackup -Ctx $Ctx -BackupRef $backupDir -RestoreSaves $false)
-        $res.Message = (Pick-Lang $Ctx.Lang 'Ошибка очистки (выполнен откат): ' 'Repair clean error (rolled back): ') + $delErr
+        $res.Message = $delErr + ' | ' + (Invoke-AutoRollback $Ctx $backupDir)
         return $res
     }
 
@@ -4182,6 +4369,9 @@ function Invoke-RepairClean {
     $res.Message = Pick-Lang $Ctx.Lang `
         "Safe Clean завершён! Удалено ($($toRemove.Count)): $removedNames. Личные конфиги и mods\dq_g350d_45 не тронуты. Бэкап: $($manifest.id)" `
         "Safe Clean completed! Removed ($($toRemove.Count)): $removedNames. Personal configs & mods\dq_g350d_45 preserved. Backup: $($manifest.id)"
+    if ($skippedForeign.Count) {
+        $res.Message += (Pick-Lang $Ctx.Lang ' Пропущены чужие файлы: ' ' Skipped foreign files: ') + ($skippedForeign -join ', ')
+    }
     return $res
 }
 
@@ -4315,7 +4505,7 @@ function Start-InteractiveMenu {
     while ($true) {
         Show-StatusDashboard $Ctx -ClearScreen
         $lang = $Ctx.Lang
-        Write-ColorLine (Pick-Lang $lang '  [1] Установить / Обновить мод (выбрать 1..4 или A для всех)' '  [1] Install / Update mod (choose 1..4 or A for all)') 'White'
+        Write-ColorLine (Pick-Lang $lang '  [1] Установить / Обновить мод (выбрать 1..5 или A для всех)' '  [1] Install / Update mod (choose 1..5 or A for all)') 'White'
         Write-ColorLine (Pick-Lang $lang '  [2] Удалить мод'                                             '  [2] Uninstall mod') 'White'
         Write-ColorLine (Pick-Lang $lang '  [3] Диагностика и починка запуска (Safe Clean / Фикс DLL)' '  [3] Diagnose & Repair game launch (Safe Clean / DLL Fix)') 'Yellow'
         Write-ColorLine (Pick-Lang $lang '  [4] Откат из резервной копии (Rollback)'                    '  [4] Rollback from backup') 'White'
@@ -4346,7 +4536,7 @@ function Start-InteractiveMenu {
                 }
                 Write-ColorLine (Pick-Lang $lang '  [A] Установить/обновить ВСЕ выбранные моды по очереди' '  [A] Install/update ALL mods one by one') 'Cyan'
                 Write-ColorLine (Pick-Lang $lang '  [0] Назад' '  [0] Back') 'DarkGray'
-                $rawPick = Read-MenuLine (Pick-Lang $lang 'Номер мода (1..4, A или 0)' 'Mod number (1..4, A, or 0)')
+                $rawPick = Read-MenuLine (Pick-Lang $lang 'Номер мода (1..5, A или 0)' 'Mod number (1..5, A, or 0)')
                 if ($null -eq $rawPick) { return 0 }
                 $pick = $rawPick.Trim().ToUpperInvariant()
                 if ($pick -eq '0' -or $pick -eq '') { continue }
@@ -4354,6 +4544,7 @@ function Start-InteractiveMenu {
                     $rawConf = Read-MenuLine (Pick-Lang $lang 'Подтвердите установку/обновление всех модов [y/N]' 'Confirm install/update of all mods [y/N]')
                     if ($null -eq $rawConf) { return 0 }
                     if ($rawConf.Trim() -match '^(y|yes|д|да)$') {
+                        if (-not (Test-BundleBatch $Ctx $mods)) { Wait-KeyContinue $lang; continue }
                         foreach ($me in $mods) {
                             if ($me.Spec.install_type -eq 'native_workshop_mod' -and $me.Status -eq 'ManagedBySteam' -and -not $Ctx.ForceLocalNative) {
                                 $mt = Pick-Lang $lang $me.Spec.name_ru $me.Spec.name_en
@@ -4363,6 +4554,7 @@ function Start-InteractiveMenu {
                             $r = Invoke-InstallOrUpdateMod -Ctx $Ctx -ModId $me.Spec.id -Interactive $true
                             $rc = if ($r.Success) { 'Green' } else { 'Red' }
                             Write-ColorLine ("  -> " + $r.Message) $rc
+                            if (-not $r.Success -and $Ctx.Source -eq 'bundle') { break }
                         }
                         [void](Invoke-RefreshAll $Ctx -Quiet)
                         Wait-KeyContinue $lang
@@ -4386,7 +4578,7 @@ function Start-InteractiveMenu {
                     Write-ColorLine ("  [$($i+1)] $(Pick-Lang $lang $m.name_ru $m.name_en) [$($m.id)]") 'White'
                 }
                 Write-ColorLine (Pick-Lang $lang '  [0] Назад' '  [0] Back') 'DarkGray'
-                $rawPick = Read-MenuLine (Pick-Lang $lang 'Какой мод удалить (1..4 или 0)' 'Which mod to uninstall (1..4 or 0)')
+                $rawPick = Read-MenuLine (Pick-Lang $lang 'Какой мод удалить (1..5 или 0)' 'Which mod to uninstall (1..5 or 0)')
                 if ($null -eq $rawPick) { return 0 }
                 $pick = $rawPick.Trim()
                 if ($pick -match '^\d+$') {
@@ -4403,8 +4595,8 @@ function Start-InteractiveMenu {
             '3' {
                 $diag = Invoke-Diagnose $Ctx
                 Write-Host ''
-                Write-ColorLine (Pick-Lang $lang '  [A] Safe Clean — бэкап + удалить все DLL-моды для 100% ванильного запуска' '  [A] Safe Clean — backup + remove all mod DLLs for 100% vanilla launch') 'Yellow'
-                $repairBLabel = if ($Ctx.Source -eq 'bundle' -and $Ctx.Offline) {
+                Write-ColorLine (Pick-Lang $lang '  [A] Safe Clean — бэкап + убрать распознанные загрузчики автора' '  [A] Safe Clean — backup + remove recognized author loaders') 'Yellow'
+                $repairBLabel = if ($Ctx.Source -eq 'bundle') {
                     Pick-Lang $lang '  [B] Обновить проблемные/устаревшие моды из локального архива' '  [B] Update broken/outdated mods from Local Bundle'
                 } else {
                     Pick-Lang $lang '  [B] Обновить проблемные/устаревшие моды с GitHub Releases' '  [B] Update broken/outdated mods from GitHub Releases'
@@ -4427,7 +4619,7 @@ function Start-InteractiveMenu {
                     }
                 } elseif ($sub -eq 'B') {
                     $prevSrc = $Ctx.Source
-                    if (-not ($Ctx.Source -eq 'bundle' -and $Ctx.Offline)) {
+                    if (-not ($Ctx.Source -eq 'bundle')) {
                         $Ctx.Source = 'github'
                     }
                     $toFix = New-Object System.Collections.Generic.List[string]
@@ -4440,10 +4632,13 @@ function Start-InteractiveMenu {
                     if ($toFix.Count -eq 0) {
                         Write-ColorLine (Pick-Lang $lang '  Не найдено проблемных или устаревших установленных модов.' '  No broken or outdated installed mods found.') 'Green'
                     } else {
+                        $selected = @(Get-ManageableEvals $Ctx | Where-Object { $toFix.Contains($_.Spec.id) })
+                        if (-not (Test-BundleBatch $Ctx $selected)) { Wait-KeyContinue $lang; continue }
                         foreach ($mid in $toFix) {
                             $r = Invoke-InstallOrUpdateMod -Ctx $Ctx -ModId $mid -Interactive $true
                             $rc = if ($r.Success) { 'Green' } else { 'Red' }
                             Write-ColorLine ("  -> " + $r.Message) $rc
+                            if (-not $r.Success -and $Ctx.Source -eq 'bundle') { break }
                         }
                     }
                     $Ctx.Source = $prevSrc
@@ -4622,7 +4817,7 @@ Dirt Town Mod Installer v$($script:AppVersion) (druidqwerty) — Установ�
   DirtTownModInstaller.bat --status               Показать статус модов и ветки staging4
   DirtTownModInstaller.bat --diagnose             Диагностика запуска (DLL, staging4, дубли, .NET/WebView2)
   DirtTownModInstaller.bat --repair-clean         Safe Clean: бэкап + удалить DLL-моды для ванильного запуска
-  DirtTownModInstaller.bat --install <id|all>     Установить/обновить мод (mod_economy, dirt_radio, character_skins, g350d_pack)
+  DirtTownModInstaller.bat --install <id|all>     Установить/обновить мод (mod_economy, dirt_radio, character_skins, fast_load, g350d_pack)
   DirtTownModInstaller.bat --uninstall <id>       Удалить мод (личные конфиги сохраняются, бэкап создаётся)
   DirtTownModInstaller.bat --rollback <id|path>   Побайтовый откат с проверкой SHA-256
 
@@ -4653,7 +4848,7 @@ Usage:
   DirtTownModInstaller.bat --status               Show mod & staging4 branch status
   DirtTownModInstaller.bat --diagnose             Run launch diagnostics (DLLs, staging4, duplicates, .NET/WebView2)
   DirtTownModInstaller.bat --repair-clean         Safe Clean: backup + remove author mod DLLs for vanilla launch
-  DirtTownModInstaller.bat --install <id|all>     Install/update mod (mod_economy, dirt_radio, character_skins, g350d_pack)
+  DirtTownModInstaller.bat --install <id|all>     Install/update mod (mod_economy, dirt_radio, character_skins, fast_load, g350d_pack)
   DirtTownModInstaller.bat --uninstall <id>       Uninstall mod (preserves personal configs, creates backup)
   DirtTownModInstaller.bat --rollback <id|path>   Byte-exact rollback with pre/post SHA-256 verification
 
@@ -4780,7 +4975,8 @@ function Invoke-Main {
     }
 
     $scriptPath = if (-not [string]::IsNullOrEmpty($env:DTINST_SELF)) { $env:DTINST_SELF } else { '' }
-    $paths = Find-AutoDetectedPaths -ScriptPath $scriptPath
+    $explicitPaths = ($opts.GameDirOverride -ne '' -and $opts.WsDirOverride -ne '' -and $opts.ProfDirOverride -ne '')
+    $paths = Find-AutoDetectedPaths -ScriptPath $scriptPath -ExplicitPaths:$explicitPaths
     if ($opts.StateDirOverride -ne '') { $paths.StateDir = $opts.StateDirOverride }
 
     $config = Load-AppConfig -StateDir $paths.StateDir
@@ -4803,7 +4999,7 @@ function Invoke-Main {
             "ERROR: --source bundle was specified, but no valid local bundle with PACK_MANIFEST.json was found$bErr. Pass --bundle-dir <path> or run from the extracted bundle folder.") 'Red'
         return 1
     }
-    if ($opts.BundleDirOverride -ne '' -and $opts.SourceOverride -eq '' -and -not $bundleInfo.Valid) {
+    if (($bundleInfo.Found -or $opts.BundleDirOverride -ne '') -and $opts.SourceOverride -eq '' -and -not $bundleInfo.Valid) {
         $bErr = if ($bundleInfo.Error -ne '') { " ($($bundleInfo.Error))" } else { '' }
         Write-ColorLine (Pick-Lang $lang `
             "ОШИБКА: Указанный --bundle-dir не содержит валидный локальный архив (PACK_MANIFEST.json)$bErr." `
@@ -4869,7 +5065,9 @@ function Invoke-Main {
         'install' {
             if ($opts.Target.Equals('all', [System.StringComparison]::OrdinalIgnoreCase)) {
                 $anyFail = $false
-                foreach ($ev in @(Get-ManageableEvals $ctx)) {
+                $selected = @(Get-ManageableEvals $ctx)
+                if (-not (Test-BundleBatch $ctx $selected)) { return 1 }
+                foreach ($ev in $selected) {
                     if ($ev.Spec.install_type -eq 'native_workshop_mod' -and $ev.Status -eq 'ManagedBySteam' -and -not $ctx.ForceLocalNative) {
                         $mt = Pick-Lang $ctx.Lang $ev.Spec.name_ru $ev.Spec.name_en
                         Write-ColorLine ("[$($ev.Spec.id)] " + (Pick-Lang $ctx.Lang "$mt уже подключён через Steam Workshop — пропущено." "$mt is already managed by Steam Workshop — skipped.")) 'DarkCyan'
@@ -4878,7 +5076,7 @@ function Invoke-Main {
                     $r = Invoke-InstallOrUpdateMod -Ctx $ctx -ModId $ev.Spec.id -Interactive $false
                     $rc = if ($r.Success) { 'Green' } else { 'Red' }
                     Write-ColorLine ("[$($ev.Spec.id)] " + $r.Message) $rc
-                    if (-not $r.Success) { $anyFail = $true }
+                    if (-not $r.Success) { $anyFail = $true; if ($ctx.Source -eq 'bundle') { break } }
                 }
                 if ($anyFail) { return 1 } else { return 0 }
             }

@@ -6,6 +6,15 @@
 
 ---
 
+## v2.2.1 — 2026-12-27 (Bundle preflight and safer recovery)
+
+- G 350 d 1.3.1 → 1.3.2: reproduced 54 files left after writing 53 using extracted baseline and candidate bundles in isolated temporary folders. Retire only `g350d_park.wav` with proven installer ownership, matching profile, old SHA-256 and exact 53-path inventory from a verified bundle or checksummed ZIP. Back it up before writing and restore it on rollback. Real fixture checks: clean upgrade, edited sound, untracked identical sound and unrelated file; all 53 destination hashes and all pre-upgrade hashes after rollback matched in each case.
+- Reproduced incomplete previous-generation bundles with a four-mod fixture: `--install all` / `[1] → [A]` must reject missing Fast Load before touching the game or profile. Preflight now checks the whole selection, except Steam-managed native mods. It uses the normal dry-run plan, then revalidates when installing. Failure during the write phase stops further bundle installs; earlier successes still have separate backups.
+- Enforced per-mod SHA-256 membership, root checksums, exact payload bytes, schema, AppID, author, repository and root. Do not share hashes across `GameFolder` mods. Reject duplicate conflicting sums, missing or extra assets and linked mod paths. Broken neighboring manifests no longer select GitHub implicitly. Bundle repair stays local. Require the specific release ZIP checksum for DLL installs. Remote catalog changes cannot redefine installation targets or guards.
+- Verify backups before modifying files. Record expected output hashes and creation ticks, validate restore scope and original roots before writing, and block changed files (including foreign replacements). Legacy backups use installed-state hashes if available. Report actual automatic rollback results, including failures; roll back failed install-state writes. Default save restore remains off.
+- Preserve untracked nested files on recorded installs. Diagnose missing wardrobe metadata/meshes, report skipped foreign loaders after Safe Clean, include Fast Load in help and correct menu ranges. Full catalog parity test; removed unverified co-op guarantee.
+- Local verification: Windows PowerShell **5.1.26100.8457, 29/29 PASS** (`powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tests\test_bat_installer.ps1 -NoNetwork`), including locked Radio pair, changed DLL, manifest tampering, legacy backup ordering, all five mods and simulated release archives. All three explicit content paths bypass Steam auto-discovery. Ran both the in-memory fixture and the loopback HTTP suite (29/29 each). Dedicated modkit registry passed. Checked three isolated upgrades with real G 350 d archives: original, modified and untracked sound; 53/53 new files matched and rollbacks restored every original file.
+
 ## v2.2.0 — 2026-12-27 (Added Dirt Town: Fast Load Support)
 
 ### Summary

@@ -1,8 +1,9 @@
 ﻿# ==============================================================================
-# Automated Test Suite for DirtTownModInstaller.bat (v2.2.0)
+# Automated Test Suite for DirtTownModInstaller.bat (v2.2.1)
 # Runs on Windows PowerShell 5.1+ AND PowerShell 7+
 # ==============================================================================
 
+param([switch]$NoNetwork)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
@@ -65,6 +66,7 @@ function Invoke-BatCli {
     }
     $inner = '""' + $BatFile + '" ' + ($quotedArgs.ToArray() -join ' ') + '"'
     $psi.Arguments = "/d /c $inner"
+    $psi.CreateNoWindow = $true
     $psi.UseShellExecute = $false
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
@@ -167,6 +169,7 @@ function New-ZipFromMap {
 
 function Start-MockHttpServer {
     param([hashtable]$Routes)
+    if ($NoNetwork) { $script:Routes = $Routes; return @{ Port = 2 } }
     $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
     $listener.Start()
     $port = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port
@@ -220,6 +223,7 @@ function Start-MockHttpServer {
 
 function Stop-MockHttpServer {
     param($Server)
+    if ($NoNetwork) { $script:Routes = @{}; return }
     if ($null -eq $Server) { return }
     try { $Server.Listener.Stop() } catch {}
     try { [void]$Server.Runspace.EndInvoke($Server.AsyncHandle) } catch {}
@@ -353,6 +357,20 @@ Assert-True ($markerIdx -gt 0) 'Payload marker ###DTINST_PS_BEGIN### must exist 
 $psPayload = $rawBat.Substring($markerIdx + 1)
 . ([ScriptBlock]::Create($psPayload))
 $env:DTINST_LIBRARY_ONLY = '0'
+if ($NoNetwork) {
+    # Keep archive handling real; replace the transport only. No listener or sockets.
+    $script:Routes = @{}
+    function Invoke-HttpTextRequest {
+        param($Method, [uri]$Url, $TimeoutMs)
+        if (-not $script:Routes.ContainsKey($Url.AbsolutePath)) { return @{ Error = 'offline fixture'; StatusCode = 0; Body = '' } }
+        return @{ Error = ''; StatusCode = 200; Body = $script:Utf8NoBom.GetString($script:Routes[$Url.AbsolutePath]) }
+    }
+    function Invoke-HttpDownloadFile {
+        param([uri]$Url, $DestPath, $TimeoutMs, $DisplayName)
+        if (-not $script:Routes.ContainsKey($Url.AbsolutePath)) { throw 'No download fixture' }
+        [IO.File]::WriteAllBytes($DestPath, $script:Routes[$Url.AbsolutePath])
+    }
+}
 
 try {
     # --------------------------------------------------------------------------
@@ -391,7 +409,8 @@ try {
 
         $rHelp = Invoke-BatCli $trickyBat @('--help', '--lang', 'en')
         Assert-Equal 0 $rHelp.ExitCode ("--help failed from tricky path: " + $rHelp.Combined)
-        Assert-True ($rHelp.StdOut -match 'Dirt Town Mod Installer v2\.2\.0') 'Help must print v2.2.0 header'
+        Assert-True ($rHelp.StdOut -match 'mod_economy, dirt_radio, character_skins, fast_load, g350d_pack') 'Missing mod in help'
+        Assert-True ($rHelp.StdOut -match 'Dirt Town Mod Installer v2\.2\.1') 'Help must print v2.2.1 header'
 
         $rStat = Invoke-BatCli $trickyBat @('--status', '--offline', '--lang', 'ru', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $trickyState)
         Assert-Equal 0 $rStat.ExitCode ("--status failed from tricky path: " + $rStat.Combined)
@@ -872,6 +891,7 @@ try {
 
         # Verify catalog.json parity with embedded catalog
         $diskCatalogText = [System.IO.File]::ReadAllText((Join-Path $script:RepoRoot 'catalog.json'), $script:Utf8NoBom)
+        Assert-Equal ($diskCatalogText.Trim() -replace "`r",'') ($script:EmbeddedCatalogJson.Trim() -replace "`r",'') 'Embedded and external catalogs must match in full'
         $diskCat = ConvertFrom-Json -InputObject $diskCatalogText
         $embCat  = Load-EmbeddedCatalog
         Assert-Equal $diskCat.mods.Count $embCat.Mods.Count 'Disk catalog.json and embedded catalog must have equal mod count'
@@ -915,6 +935,15 @@ try {
         Assert-True ($rFail1.Message -match 'fail-closed') ("Expected fail-closed message, got: " + $rFail1.Message)
         Assert-True (-not [System.IO.File]::Exists((Join-Path $sb.GameDir 'VERSION.dll'))) 'No game files may be written on fail-closed abort'
 
+        if ($NoNetwork) {
+            $script:Routes = @{ '/SHA256SUMS.txt' = $script:Utf8NoBom.GetBytes("# empty checksums`n") }
+            try {
+                $rFail2 = Invoke-InstallOrUpdateMod -Ctx $ctx -ModId 'mod_economy'
+                Assert-True (-not $rFail2.Success -and $rFail2.Message -match 'empty|no valid SHA-256') $rFail2.Message
+                Assert-True (-not [IO.File]::Exists((Join-Path $sb.GameDir 'VERSION.dll'))) 'Empty sums must block install'
+            } finally { $script:Routes = @{} }
+            return
+        }
         # 11b. Local loopback HTTP server returning 200 OK with empty/comment-only SHA256SUMS.txt -> MUST abort fail-closed!
         $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
         $listener.Start()
@@ -1046,7 +1075,7 @@ try {
 "@
         Write-Utf8File $sb.WsAcf $acfText
 
-        # 13a. CLI --install all --source workshop -> reports guide-only for 3 DLL mods (no Missing required file), skips g350d_pack cleanly
+        # 13a. CLI --install all --source workshop -> reports guide-only for 4 DLL mods (no Missing required file), skips g350d_pack cleanly
         $rAllWs = Invoke-BatCli $script:BatPath @('--install', 'all', '--source', 'workshop', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
         Assert-True ($rAllWs.ExitCode -ne 0) '--install all --source workshop must report failure for guide-only DLL mods'
         Assert-True ($rAllWs.StdOut -match '\[mod_economy\].*text-only guide') 'mod_economy must explain guide-only Workshop'
@@ -1091,6 +1120,7 @@ try {
     Run-TestCase '16. Guide-only Steam Workshop (catalog flags, legacy merge, status, CLI & interactive guard)' {
         # 16a. Catalog flags parity between catalog.json and embedded catalog
         $diskCatalogText = [System.IO.File]::ReadAllText((Join-Path $script:RepoRoot 'catalog.json'), $script:Utf8NoBom)
+        Assert-Equal ($diskCatalogText.Trim() -replace "`r",'') ($script:EmbeddedCatalogJson.Trim() -replace "`r",'') 'Embedded and external catalogs must match in full'
         $diskCat = ConvertFrom-Json -InputObject $diskCatalogText
         $embCat  = Load-EmbeddedCatalog
         $expectedGuide = @{
@@ -1227,7 +1257,7 @@ try {
         Assert-Equal 0 $rStatRu.ExitCode 'Sibling bundle --status (ru) failed'
         Assert-True ($rStatRu.StdOut -match 'Локальный архив \(Pack v1\.0\.0, оффлайн\)') ("Expected RU bundle source label: " + $rStatRu.StdOut)
 
-        # Install all 4 mods from sibling bundle offline
+        # Install all 5 mods from sibling bundle offline
         $rAll = Invoke-BatCli $sibBat @('--install', 'all', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
         Assert-Equal 0 $rAll.ExitCode ("Bundle --install all failed: " + $rAll.Combined)
 
@@ -1318,7 +1348,7 @@ try {
 "@
         Write-Utf8File $sb.WsAcf $acfText
 
-        # 18a. --install all --bundle-dir <dir> installs 3 DLL mods and cleanly skips g350d_pack
+        # 18a. --install all --bundle-dir <dir> installs 4 DLL mods and cleanly skips g350d_pack
         $rAll = Invoke-BatCli $script:BatPath @('--install', 'all', '--bundle-dir', $bDir, '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
         Assert-Equal 0 $rAll.ExitCode ("Bundle --install all with subscribed g350d_pack failed: " + $rAll.Combined)
         Assert-True ($rAll.StdOut -match '\[g350d_pack\].*already managed by Steam Workshop') 'g350d_pack must be skipped cleanly in batch bundle install'
@@ -1468,7 +1498,257 @@ try {
             Stop-MockHttpServer $srv
         }
     }
+
+    Run-TestCase '21. Incomplete old pack: all and interactive preflight fail without partial writes, single remains available' {
+        $sb = New-SandboxEnv 't21_old'
+        $pack = New-TestBundle (Join-Path $sb.Root 'Pack') 'v1.0.1'
+        $pack.Manifest.mods.Remove('fast_load')
+        Write-Utf8File (Join-Path $pack.Dir 'PACK_MANIFEST.json') ($pack.Manifest | ConvertTo-Json -Depth 8)
+        $cli = @('--offline','--lang','en','--skip-process-check','--bundle-dir',$pack.Dir,'--game-dir',$sb.GameDir,'--workshop-dir',$sb.WsDir,'--profile-dir',$sb.ProfDir,'--state-dir',$sb.StateDir)
+        $batch = Invoke-BatCli $script:BatPath ($cli + @('--install','all'))
+        Assert-True ($batch.ExitCode -ne 0 -and $batch.StdOut -match 'fast_load' -and $batch.StdOut -match 'preflight') $batch.Combined
+        $menu = Invoke-BatCli $script:BatPath $cli -StdInText "1`nA`ny`n`n0`n"
+        Assert-True ($menu.ExitCode -eq 0 -and $menu.StdOut -match 'preflight') $menu.Combined
+        $missing = Invoke-BatCli $script:BatPath ($cli + @('--install','fast_load'))
+        Assert-True ($missing.ExitCode -ne 0) 'Absent mod must stay blocked'
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $sb.StateDir 'backups'))) 'No backup or install before full preflight'
+        Assert-Equal 2 ([IO.Directory]::GetFiles($sb.GameDir).Length) 'No partial DLLs'
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $sb.ProfDir 'mods'))) 'No native files'
+        $one = Invoke-BatCli $script:BatPath ($cli + @('--install','mod_economy'))
+        Assert-Equal 0 $one.ExitCode $one.Combined
+    }
+
+    Run-TestCase '22. Missing, extra and corrupted nested payloads fail before first batch write' {
+        $sb = New-SandboxEnv 't22_assets'
+        $pack = New-TestBundle (Join-Path $sb.Root 'Pack')
+        $ctx = New-UnitCtx $sb 'bundle' -Offline $true
+        $ctx.BundleDirOverride = $pack.Dir
+        $ctx.BundleInfo = Find-LocalBundleInfo '' $pack.Dir
+        $asset = Join-Path $pack.Dir 'GameFolder\character_skins\meshes\crew_01.skin'
+        $ctx.BundleInfo.Mods.character_skins.Sha256Sums.Remove('character_skins/meshes/crew_01.skin')
+        Assert-True (-not (Invoke-InstallOrUpdateMod $ctx 'character_skins').Success) 'Extra unlisted mesh'
+        $ctx.BundleInfo = Find-LocalBundleInfo '' $pack.Dir
+        $ctx.BundleInfo.Mods.character_skins.Sha256Sums['character_skins/missing.png'] = 'a'*64
+        Assert-True (-not (Invoke-InstallOrUpdateMod $ctx 'character_skins').Success) 'Missing declared asset'
+        Write-Utf8File (Join-Path $pack.Dir 'UserModsFolder\dq_g350d_45\assets\g350d.mesh') 'damaged'
+        [void](Invoke-RefreshAll $ctx -Quiet)
+        Assert-True (-not (Test-BundleBatch $ctx @(Get-ManageableEvals $ctx))) 'Corrupt final mod must stop batch'
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $sb.StateDir 'backups'))) 'Unexpected backup'
+    }
+
+    Run-TestCase '23. Rollback preflights changed loaders, backup scope, SHA and profile, never deletes a save' {
+        $sb = New-SandboxEnv 't23_scope'
+        $pack = New-TestBundle (Join-Path $sb.Root 'Pack')
+        $ctx = New-UnitCtx $sb 'bundle' -Offline $true
+        $ctx.BundleDirOverride = $pack.Dir
+        $dll = Join-Path $sb.GameDir 'VERSION.dll'
+        $cfg = Join-Path $sb.GameDir 'mod_shop_prices.toml'
+        $save = Join-Path $sb.ProfDir 'saves\slot1.sav'
+        $saveHash = Get-Sha256Hex $save
+        Write-Utf8File $cfg 'original'
+        $install = Invoke-InstallOrUpdateMod $ctx 'mod_economy'
+        Assert-True $install.Success $install.Message
+        $bak = $install.BackupDir
+        $json = Join-Path $bak 'backup_manifest.json'
+        $original = [IO.File]::ReadAllText($json)
+        Write-Utf8File $dll 'foreign'
+        Assert-True (-not (Invoke-RollbackBackup $ctx $bak).Success) 'Rollback must refuse foreign replacement'
+        Assert-Equal 'foreign' ([IO.File]::ReadAllText($dll)) 'Foreign DLL was deleted'
+        Assert-Equal $pack.Hashes['GameFolder/mod_shop_prices.toml'] (Get-Sha256Hex $cfg) 'No partial restore'
+        [IO.File]::Copy((Join-Path $pack.Dir 'GameFolder\VERSION.dll'),$dll,$true)
+        foreach ($bad in @('sha','path','save','root')) {
+            $m = ConvertFrom-Json $original
+            switch ($bad) {
+                'sha' { $m.saved_files[-1].sha256 = '' }
+                'path' { $m.saved_files[-1].backup_rel_path = '../missing' }
+                'save' { $m.created_profile_files = @('saves/slot1.sav') }
+                'root' { $m.game_dir = $sb.Root }
+            }
+            Write-Utf8File $json ($m | ConvertTo-Json -Depth 10)
+            Assert-True (-not (Invoke-RollbackBackup $ctx $bak).Success) "Must block $bad"
+            Assert-Equal $saveHash (Get-Sha256Hex $save) 'Save changed'
+            Assert-Equal $pack.Hashes['GameFolder/VERSION.dll'] (Get-Sha256Hex $dll) 'Premature DLL removal'
+        }
+        Write-Utf8File $json $original
+        $undo = Invoke-RollbackBackup $ctx $bak
+        Assert-True $undo.Success $undo.Message
+        Assert-Equal 'original' ([IO.File]::ReadAllText($cfg)) 'Restore original bytes'
+    }
+
+    Run-TestCase '24. Radio: locked second file rolls first back; explicit source paths skip Steam discovery' {
+        $sb = New-SandboxEnv 't24_radio'
+        $pack = New-TestBundle (Join-Path $sb.Root 'Pack')
+        $ctx = New-UnitCtx $sb 'bundle' -Offline $true
+        $ctx.BundleDirOverride = $pack.Dir
+        $dll = Join-Path $sb.GameDir 'WINMM.dll'
+        $exe = Join-Path $sb.GameDir 'DirtRadio.exe'
+        Write-Utf8File $exe 'old DirtTownRadio'
+        $lock = [IO.File]::Open($exe,'Open','Read','Read')
+        try { $r = Invoke-InstallOrUpdateMod $ctx 'dirt_radio' } finally { $lock.Dispose() }
+        Assert-True (-not $r.Success -and $r.Message -match 'Rollback completed') $r.Message
+        Assert-True (-not [IO.File]::Exists($dll)) 'Partial WINMM.dll remained'
+        Assert-Equal 'old DirtTownRadio' ([IO.File]::ReadAllText($exe)) 'Changed locked executable'
+        Assert-Equal '' (Find-AutoDetectedPaths -ExplicitPaths).GameDir 'Must not access real Steam'
+    }
+
+    Run-TestCase '25. Remote description updates cannot redirect file operations or disable local safeguards' {
+        $cat = Load-EmbeddedCatalog
+        $json = '{"author_steam_id64":"76561198068633311","app_id":5275590,"mods":[{"id":"dirt_radio","name_en":"Radio","files":["replacement.dll"],"workshop_guide_only":false},{"id":"new_mod","workshop_id":"123456","files":["other.dll"]}]}'
+        Assert-True (Merge-RemoteCatalog $cat $json) 'Merge failed'
+        $spec = Find-CatalogModById $cat 'dirt_radio'
+        Assert-Equal 'Radio' $spec.name_en 'Display update lost'
+        Assert-True ($spec.workshop_guide_only -and $spec.requires_pair_update -and $spec.files.Count -eq 2 -and $spec.files -contains 'WINMM.dll') 'Embedded controls changed'
+        Assert-Equal 'discovered_remote' (Find-CatalogModById $cat 'new_mod').install_type 'Unreviewed mod must be informational'
+    }
+
+    Run-TestCase '26. Reinstall, diagnose missing skin metadata, keep untracked files on uninstall' {
+        $sb = New-SandboxEnv 't26_preserve'
+        $pack = New-TestBundle (Join-Path $sb.Root 'Pack')
+        $ctx = New-UnitCtx $sb 'bundle' -Offline $true
+        $ctx.BundleDirOverride = $pack.Dir
+        foreach ($id in @('character_skins','g350d_pack')) {
+            $installed = Invoke-InstallOrUpdateMod $ctx $id
+            Assert-True $installed.Success $installed.Message
+            if ($id -eq 'character_skins') {
+                $extra = Join-Path $sb.GameDir 'character_skins\extra.txt'
+                $meta = Join-Path $sb.GameDir 'character_skins\skins.toml'
+                Assert-True (Test-PathStartsWithDir $meta $script:SandboxRoot) 'Outside sandbox'
+                [IO.File]::Delete($meta)
+                $diag = Invoke-Diagnose $ctx
+                Assert-True ($diag.Issues -contains 'missing_skins_assets') 'Missing skins.toml was not detected'
+            } else { $extra = Join-Path $sb.ProfDir 'mods\dq_g350d_45\extra.txt' }
+            Write-Utf8File $extra 'user data'
+            $update = Invoke-InstallOrUpdateMod $ctx $id
+            Assert-True $update.Success $update.Message
+            $removed = Invoke-UninstallMod $ctx $id
+            Assert-True $removed.Success $removed.Message
+            Assert-Equal 'user data' ([IO.File]::ReadAllText($extra)) 'Untracked file was removed'
+            $undo = Invoke-RollbackBackup $ctx $removed.BackupDir
+            Assert-True $undo.Success $undo.Message
+        }
+    }
+
+    Run-TestCase '27. Block release hashes for wrong ZIP, duplicate sums and missing bundle checksum list' {
+        $sb = New-SandboxEnv 't27_sums'
+        $ctx = New-UnitCtx $sb
+        $ctx.GitHubReleases['fast_load'] = @{
+            Found = $true; Prerelease = $false; TagName = 'v1.0.0'; HtmlUrl = ''
+            ZipAssetName = 'fast.zip'; ZipDownloadUrl = 'offline://fixture/fast.zip'; BatDownloadUrl = ''
+            Sha256SumsUrl = 'offline://fixture/sums'; Sha256Sums = @{ 'other.zip' = 'a'*64 }
+        }
+        $bad = Invoke-InstallOrUpdateMod $ctx 'fast_load'
+        Assert-True (-not $bad.Success -and $bad.Message -match 'Missing required SHA-256 for fast.zip') $bad.Message
+        $pack = New-TestBundle (Join-Path $sb.Root 'Pack')
+        $sumFile = Join-Path $pack.Dir 'SHA256SUMS.txt'
+        [IO.File]::AppendAllText($sumFile, ('a'*64) + "  GameFolder/VERSION.dll`n")
+        Assert-True (-not (Find-LocalBundleInfo '' $pack.Dir).Valid) 'Conflicting duplicate accepted'
+        Write-Utf8File $sumFile ''
+        Assert-True (-not (Find-LocalBundleInfo '' $pack.Dir).Valid) 'Empty checksum list accepted'
+    }
+
+    Run-TestCase '28. Last backup is chronological even within one second; legacy manifest uses installed hashes' {
+        $sb = New-SandboxEnv 't28_order'
+        $pack = New-TestBundle (Join-Path $sb.Root 'Pack')
+        $ctx = New-UnitCtx $sb 'bundle' -Offline $true
+        $ctx.BundleDirOverride = $pack.Dir
+        $ticks = 1000
+        foreach ($id in @('mod_economy','fast_load')) {
+            $r = Invoke-InstallOrUpdateMod $ctx $id
+            Assert-True $r.Success $r.Message
+            $path = Join-Path $r.BackupDir 'backup_manifest.json'
+            $obj = ConvertFrom-Json ([IO.File]::ReadAllText($path))
+            $obj.id = "20261227-121212_install_$id"
+            $obj.created_utc_ticks = $ticks++
+            $obj.PSObject.Properties.Remove('written_hashes')
+            Write-Utf8File $path ($obj | ConvertTo-Json -Depth 10)
+        }
+        $last = @(Get-BackupList $sb.StateDir)[0]
+        Assert-Equal 'fast_load' $last.mod_id 'Last backup must not use alphabetical mod id'
+        $undo = Invoke-RollbackBackup $ctx $last.backup_dir
+        Assert-True $undo.Success $undo.Message
+        Assert-True (-not [IO.File]::Exists((Join-Path $sb.GameDir 'WinPixEventRuntime.dll'))) 'Legacy restore failed'
+    }
+
+    Run-TestCase '29. G 350 d v1.3.1 -> v1.3.2: retire only the owned original WAV and restore it on rollback' {
+        $sb = New-SandboxEnv 't29_g350'
+        $prefix = 'mods/dq_g350d_45/'
+        $wav = 'g350d_park.wav'
+        $names = @(
+            'cab.luau', 'carriers.toml', 'crane.coarse', 'crane.mesh', 'crane.toml', 'crane.walk.toml'
+            'crane_rig.toml', 'crane_step.luau', 'doors_step.luau', 'engine_load.luau', 'g350d.coarse', 'g350d.mesh'
+            'g350d.toml', 'g350d.walk.toml', 'g350d_horn.wav', 'g350d_hyd_lower.wav', 'g350d_hyd_raise.wav', 'g350d_hyd_relief.wav'
+            'g350d_jolt_1.wav', 'g350d_jolt_2.wav', 'lift.coarse', 'lift.mesh', 'lift.toml', 'lift.walk.toml'
+            'mod.toml', 'plow.coarse', 'plow.mesh', 'plow.toml', 'plow.walk.toml', 'plow_rig.toml'
+            'plow_step.luau', 'road.toml', 'six.coarse', 'six.mesh', 'six.toml', 'six.walk.toml'
+            'snowcat.luau', 'tandem.toml', 'tipper.coarse', 'tipper.mesh', 'tipper.toml', 'tipper.walk.toml'
+            'tipper_rig.toml', 'tracks.coarse', 'tracks.mesh', 'tracks.toml', 'tracks.walk.toml', 'trailer.coarse'
+            'trailer.mesh', 'trailer.toml', 'trailer.walk.toml', 'trailer_rig.toml', 'trailer_step.luau'
+        )
+        $ctx = New-UnitCtx $sb 'bundle' -Offline $true
+        $prevHash = $script:G350ParkHash
+        try {
+            # Real inventories, synthetic bytes: only the test sound hash differs from the release.
+            foreach ($tag in @('v1.3.1','v1.3.2')) {
+                $bundle = New-TestBundle (Join-Path $sb.Root $tag)
+                $root = Join-Path $bundle.Dir 'UserModsFolder\dq_g350d_45'
+                $mod = $bundle.Manifest.mods.g350d_pack
+                $mod.tag = $tag
+                $mod.sha256 = @{}
+                $fixtureMesh = Join-Path $root 'assets\g350d.mesh'
+                Assert-True (Test-PathStartsWithDir $fixtureMesh $script:SandboxRoot) 'Unsafe fixture path'
+                [IO.File]::Delete($fixtureMesh)
+                $files = @($names)
+                if ($tag -eq 'v1.3.1') { $files += $wav }
+                $lines = foreach ($name in $files) {
+                    $path = Join-Path $root $name
+                    Write-Utf8File $path "$tag/$name"
+                    $mod.sha256[$name] = Get-Sha256Hex $path
+                    "$($mod.sha256[$name])  $($mod.root)/$name"
+                }
+                $bundle.Manifest.mods = @{ g350d_pack = $mod }
+                Write-Utf8File (Join-Path $bundle.Dir 'PACK_MANIFEST.json') ($bundle.Manifest | ConvertTo-Json -Depth 10)
+                Write-Utf8File (Join-Path $bundle.Dir 'SHA256SUMS.txt') ($lines -join "`n")
+                $ctx.BundleDirOverride = $bundle.Dir
+                $ctx.BundleInfo = $null
+                if ($tag -eq 'v1.3.1') {
+                    $old = Invoke-InstallOrUpdateMod $ctx 'g350d_pack'
+                    Assert-True $old.Success $old.Message
+                    $script:G350ParkHash = $mod.sha256[$wav]
+                }
+            }
+            $target = Join-RelPath $sb.ProfDir ($prefix + $wav)
+            $extra = Join-RelPath $sb.ProfDir ($prefix + 'private.txt')
+            Write-Utf8File $extra 'leave this alone'
+            $output = @{}
+            foreach ($name in $names) { $output[$prefix + $name] = $mod.sha256[$name] }
+            $incomplete = $output.Clone()
+            $incomplete.Remove($prefix + 'road.toml')
+            Assert-True ($null -eq (Get-RetiredG350Asset $ctx $incomplete)) 'Incomplete source authorized deletion'
+            $incomplete[$prefix + 'unknown.toml'] = 'a'*64
+            Assert-True ($null -eq (Get-RetiredG350Asset $ctx $incomplete)) 'Equal count but wrong inventory authorized deletion'
+            $saved = $ctx.State.mods.g350d_pack.files[$prefix + $wav]
+            $ctx.State.mods.g350d_pack.files.Remove($prefix + $wav)
+            Assert-True ($null -eq (Get-RetiredG350Asset $ctx $output)) 'Untracked file selected'
+            $ctx.State.mods.g350d_pack.files[$prefix + $wav] = $saved
+            Write-Utf8File $target 'custom sound'
+            Assert-True ($null -eq (Get-RetiredG350Asset $ctx $output)) 'Changed sound selected'
+            Write-Utf8File $target "v1.3.1/$wav"
+            $ctx.DryRun = $true
+            $dry = Invoke-InstallOrUpdateMod $ctx 'g350d_pack'
+            Assert-True ($dry.Success -and $dry.Message -match 'g350d_park.wav' -and [IO.File]::Exists($target)) $dry.Message
+            $ctx.DryRun = $false
+            $update = Invoke-InstallOrUpdateMod $ctx 'g350d_pack'
+            Assert-True ($update.Success -and -not [IO.File]::Exists($target)) $update.Message
+            Assert-Equal 53 $ctx.State.mods.g350d_pack.files.Count 'Wrong new inventory'
+            $undo = Invoke-RollbackBackup $ctx $update.BackupDir
+            Assert-True $undo.Success $undo.Message
+            Assert-Equal $script:G350ParkHash (Get-Sha256Hex $target) 'Old sound not restored'
+            Assert-Equal 'leave this alone' ([IO.File]::ReadAllText($extra)) 'Foreign file changed'
+        } finally { $script:G350ParkHash = $prevHash }
+    }
 } finally {
+    $safeRoot = [IO.Path]::GetFullPath($script:SandboxRoot)
+    if ([IO.Path]::GetDirectoryName($safeRoot) -ne [IO.Path]::GetTempPath().TrimEnd('\') -or [IO.Path]::GetFileName($safeRoot) -notmatch '^dtinst_test_[a-f0-9]{10}$') { throw 'Unexpected test root' }
     if ([System.IO.Directory]::Exists($script:SandboxRoot)) {
         try { [System.IO.Directory]::Delete($script:SandboxRoot, $true) } catch {}
     }
