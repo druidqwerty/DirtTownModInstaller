@@ -6,6 +6,18 @@
 
 ---
 
+## v2.3.0 — 2026-12-28 (Switched branch guard to mandatory Steam `staging5`)
+
+- Bumped `$script:AppVersion` and header comment to `2.3.0` (UTF-8 without BOM, CRLF, zero `.exe`/`.dll` binaries).
+- Updated `catalog.json` and `$script:EmbeddedCatalogJson` 1-to-1 for Dirt Town 0.2.0 `d92831bb5c11` (build `20263610013`, Steam `buildid 27700264`):
+  - `mod_economy`, `dirt_radio`, `character_skins`, `fast_load`: `requires_branch: "staging5"` and updated EN/RU notes.
+  - `g350d_pack`: clarified in EN/RU notes that Format 2 mod is verified on current `staging5`.
+  - `mod_installer`: replaced `staging4` -> `staging5` in EN/RU descriptions.
+- Switched branch detection, pending switch checks, DLL install guard, dashboard status, `Invoke-Diagnose` (`pending_staging5_switch`, `non_staging5`), and all EN/RU messages from `IsStaging4` / `staging4` to `IsStaging5` / `staging5`.
+- Added `--allow-non-staging5` CLI flag and kept `--allow-non-staging4` as a backward-compatible alias for `--force-branch`.
+- Updated `README.md`, `docs/BOOSTY_1.0.0.md`, and added `docs/RELEASE_v2.3.0.md` (matching `.github/workflows/release.yml`).
+- Updated `tests/test_bat_installer.ps1` fixtures to `staging5` (`buildid 27700264`) and added checks verifying that legacy `staging4` is now blocked by branch guard unless `--allow-non-staging5` (or alias `--allow-non-staging4`) is passed.
+
 ## v2.2.1 — 2026-12-27 (Bundle preflight and safer recovery)
 
 - G 350 d 1.3.1 → 1.3.2: reproduced 54 files left after writing 53 using extracted baseline and candidate bundles in isolated temporary folders. Retire only `g350d_park.wav` with proven installer ownership, matching profile, old SHA-256 and exact 53-path inventory from a verified bundle or checksummed ZIP. Back it up before writing and restore it on rollback. Real fixture checks: clean upgrade, edited sound, untracked identical sound and unrelated file; all 53 destination hashes and all pre-upgrade hashes after rollback matched in each case.

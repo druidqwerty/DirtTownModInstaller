@@ -1,5 +1,5 @@
 ﻿# ==============================================================================
-# Automated Test Suite for DirtTownModInstaller.bat (v2.2.1)
+# Automated Test Suite for DirtTownModInstaller.bat (v2.3.0)
 # Runs on Windows PowerShell 5.1+ AND PowerShell 7+
 # ==============================================================================
 
@@ -99,7 +99,7 @@ function Invoke-BatCli {
 }
 
 function New-SandboxEnv {
-    param([string]$Name, [string]$BetaKey = 'staging4')
+    param([string]$Name, [string]$BetaKey = 'staging5')
     $root = Join-Path $script:SandboxRoot $Name
     $steamApps = Join-Path $root 'Steam\steamapps'
     $gameDir   = Join-Path $steamApps 'common\Dirt Town'
@@ -123,7 +123,7 @@ function New-SandboxEnv {
 	"appid"		"5275590"
 	"name"		"Dirt Town"
 	"StateFlags"		"4"
-	"buildid"		"27634278"
+	"buildid"		"27700264"
 	"UserConfig"
 	{
 		"language"		"russian"
@@ -405,44 +405,68 @@ try {
         [System.IO.File]::Copy($script:BatPath, $trickyBat, $true)
 
         $trickyState = Join-Path $trickyDir "Состояние & (2) 'dir'"
-        $sb = New-SandboxEnv 't1_special' 'staging4'
+        $sb = New-SandboxEnv 't1_special' 'staging5'
 
         $rHelp = Invoke-BatCli $trickyBat @('--help', '--lang', 'en')
         Assert-Equal 0 $rHelp.ExitCode ("--help failed from tricky path: " + $rHelp.Combined)
         Assert-True ($rHelp.StdOut -match 'mod_economy, dirt_radio, character_skins, fast_load, g350d_pack') 'Missing mod in help'
-        Assert-True ($rHelp.StdOut -match 'Dirt Town Mod Installer v2\.2\.1') 'Help must print v2.2.1 header'
+        Assert-True ($rHelp.StdOut -match 'Dirt Town Mod Installer v2\.3\.0') 'Help must print v2.3.0 header'
 
         $rStat = Invoke-BatCli $trickyBat @('--status', '--offline', '--lang', 'ru', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $trickyState)
         Assert-Equal 0 $rStat.ExitCode ("--status failed from tricky path: " + $rStat.Combined)
-        Assert-True ($rStat.StdOut -match 'staging4 \[OK\]') 'Status must detect staging4 [OK]'
+        Assert-True ($rStat.StdOut -match 'staging5 \[OK\]') 'Status must detect staging5 [OK]'
         Assert-True ($rStat.StdOut -match 'mod_economy') 'Status must list author mods'
     }
 
     # --------------------------------------------------------------------------
-    # Test 2: --status --offline & --diagnose (staging4 vs public + broken dxgi)
+    # Test 2: --status --offline & --diagnose (staging5 vs staging4 vs public + broken dxgi)
     # --------------------------------------------------------------------------
-    Run-TestCase '2. --status & --diagnose in sandbox (staging4 vs public branch + broken dxgi detector)' {
-        $sbOk = New-SandboxEnv 't2_staging4' 'staging4'
+    Run-TestCase '2. --status & --diagnose in sandbox (staging5 vs staging4/public branch + broken dxgi detector)' {
+        $sbOk = New-SandboxEnv 't2_staging5' 'staging5'
         $r1 = Invoke-BatCli $script:BatPath @('--diagnose', '--offline', '--lang', 'en', '--game-dir', $sbOk.GameDir, '--workshop-dir', $sbOk.WsDir, '--profile-dir', $sbOk.ProfDir, '--state-dir', $sbOk.StateDir)
         Assert-Equal 0 $r1.ExitCode ("--diagnose failed: " + $r1.Combined)
-        Assert-True ($r1.StdOut -match 'staging4 \[OK\]') 'Diagnose must show staging4 [OK]'
+        Assert-True ($r1.StdOut -match 'staging5 \[OK\]') 'Diagnose must show staging5 [OK]'
+        Assert-True ($r1.StdOut -match 'build 27700264') 'Diagnose must show staging5 buildid 27700264'
 
         $sbPub = New-SandboxEnv 't2_public' ''
         $r2 = Invoke-BatCli $script:BatPath @('--status', '--offline', '--lang', 'en', '--game-dir', $sbPub.GameDir, '--workshop-dir', $sbPub.WsDir, '--profile-dir', $sbPub.ProfDir, '--state-dir', $sbPub.StateDir)
         Assert-Equal 0 $r2.ExitCode '--status on public branch should succeed'
-        Assert-True ($r2.StdOut -match "DLL MODS REQUIRE 'staging4'") 'Status must show prominent staging4 warning on public branch'
+        Assert-True ($r2.StdOut -match "DLL MODS REQUIRE 'staging5'") 'Status must show prominent staging5 warning on public branch'
 
         $r3 = Invoke-BatCli $script:BatPath @('--diagnose', '--offline', '--lang', 'en', '--game-dir', $sbPub.GameDir, '--workshop-dir', $sbPub.WsDir, '--profile-dir', $sbPub.ProfDir, '--state-dir', $sbPub.StateDir)
         Assert-Equal 0 $r3.ExitCode '--diagnose on public branch should succeed'
-        Assert-True ($r3.StdOut -match 'NOT staging4!') 'Diagnose must flag NOT staging4'
+        Assert-True ($r3.StdOut -match 'NOT staging5!') 'Diagnose must flag NOT staging5'
 
-        # Verify DLL mod install is blocked on public branch without --force-branch
+        # Verify DLL mod install is blocked on public branch without --allow-non-staging5 / --force-branch
         $wsEco = Join-Path $sbPub.WsDir '3862247526'
         Write-Utf8File (Join-Path $wsEco 'README.txt') 'guide-only'
         $rBlk = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'github', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sbPub.GameDir, '--workshop-dir', $sbPub.WsDir, '--profile-dir', $sbPub.ProfDir, '--state-dir', $sbPub.StateDir)
-        Assert-True ($rBlk.ExitCode -ne 0) 'Install of DLL mod on public branch must be blocked without --force-branch'
-        Assert-True ($rBlk.StdOut -match 'staging4') 'Block message must reference staging4'
+        Assert-True ($rBlk.ExitCode -ne 0) 'Install of DLL mod on public branch must be blocked without --allow-non-staging5'
+        Assert-True ($rBlk.StdOut -match 'staging5') 'Block message must reference staging5'
         Assert-True (-not [System.IO.File]::Exists((Join-Path $sbPub.GameDir 'VERSION.dll'))) 'Blocked install must not write VERSION.dll'
+
+        # Verify legacy staging4 branch is NOW blocked by branch guard unless --allow-non-staging5 (or --allow-non-staging4 alias) is passed
+        $sbOld = New-SandboxEnv 't2_staging4_blocked' 'staging4'
+        $oldPack = New-TestBundle (Join-Path $sbOld.Root 'Pack') 'v1.2.0'
+        $rOldStat = Invoke-BatCli $script:BatPath @('--status', '--offline', '--lang', 'en', '--game-dir', $sbOld.GameDir, '--workshop-dir', $sbOld.WsDir, '--profile-dir', $sbOld.ProfDir, '--state-dir', $sbOld.StateDir)
+        Assert-Equal 0 $rOldStat.ExitCode '--status on staging4 should succeed'
+        Assert-True ($rOldStat.StdOut -match "DLL MODS REQUIRE 'staging5'") 'Status must warn that staging4 is not staging5'
+        Assert-True (-not ($rOldStat.StdOut -match 'staging5 \[OK\]')) 'Status must NOT show staging5 [OK] on staging4'
+
+        $rOldDiag = Invoke-BatCli $script:BatPath @('--diagnose', '--offline', '--lang', 'en', '--game-dir', $sbOld.GameDir, '--workshop-dir', $sbOld.WsDir, '--profile-dir', $sbOld.ProfDir, '--state-dir', $sbOld.StateDir)
+        Assert-Equal 0 $rOldDiag.ExitCode '--diagnose on staging4 should succeed'
+        Assert-True ($rOldDiag.StdOut -match 'NOT staging5!') 'Diagnose must flag staging4 as NOT staging5!'
+
+        $rOldBlk = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'bundle', '--bundle-dir', $oldPack.Dir, '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sbOld.GameDir, '--workshop-dir', $sbOld.WsDir, '--profile-dir', $sbOld.ProfDir, '--state-dir', $sbOld.StateDir)
+        Assert-True ($rOldBlk.ExitCode -ne 0) 'Install of DLL mod on staging4 MUST be blocked without --allow-non-staging5'
+        Assert-True ($rOldBlk.StdOut -match "Detected branch 'staging4' instead of 'staging5'") 'Block message must name staging4 vs staging5'
+        Assert-True (-not [System.IO.File]::Exists((Join-Path $sbOld.GameDir 'VERSION.dll'))) 'Blocked staging4 install must not write VERSION.dll'
+
+        $rAllow5 = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'bundle', '--bundle-dir', $oldPack.Dir, '--offline', '--dry-run', '--allow-non-staging5', '--lang', 'en', '--skip-process-check', '--game-dir', $sbOld.GameDir, '--workshop-dir', $sbOld.WsDir, '--profile-dir', $sbOld.ProfDir, '--state-dir', $sbOld.StateDir)
+        Assert-Equal 0 $rAllow5.ExitCode ("--allow-non-staging5 must bypass staging4 block: " + $rAllow5.Combined)
+
+        $rAllow4 = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'bundle', '--bundle-dir', $oldPack.Dir, '--offline', '--dry-run', '--allow-non-staging4', '--lang', 'en', '--skip-process-check', '--game-dir', $sbOld.GameDir, '--workshop-dir', $sbOld.WsDir, '--profile-dir', $sbOld.ProfDir, '--state-dir', $sbOld.StateDir)
+        Assert-Equal 0 $rAllow4.ExitCode ("Legacy alias --allow-non-staging4 must bypass staging4 block: " + $rAllow4.Combined)
 
         # Verify broken dxgi v1.0.0 hash detector
         Assert-True (Test-IsBrokenDxgiHash '07D34CF72FA5A52AD5E8C12BB3A50BA9367DB1F1A883E0D106EA6DD53FC4226D') 'Exact CI v1.0.0 dxgi hash must match'
@@ -454,7 +478,7 @@ try {
     # Test 3: Foreign DLL protection
     # --------------------------------------------------------------------------
     Run-TestCase '3. Foreign DLL protection (blocked by default, allowed with --allow-foreign)' {
-        $sb = New-SandboxEnv 't3_foreign' 'staging4'
+        $sb = New-SandboxEnv 't3_foreign' 'staging5'
         $foreignPath = Join-Path $sb.GameDir 'VERSION.dll'
         Write-Utf8File $foreignPath 'FOREIGN_UNKNOWN_PROXY_DLL_BYTES_DO_NOT_TOUCH'
         $origHash = Get-Sha256Hex $foreignPath
@@ -509,7 +533,7 @@ try {
     # Test 4: Local Workshop install (non-guide-only spec) + SHA256SUMS + protected configs + stale cache block
     # --------------------------------------------------------------------------
     Run-TestCase '4. Workshop install (non-guide-only) + SHA256SUMS + protected configs + stale cache downgrade block' {
-        $sb = New-SandboxEnv 't4_workshop' 'staging4'
+        $sb = New-SandboxEnv 't4_workshop' 'staging5'
         $wsEco = Join-Path $sb.WsDir '3862247526'
         Write-Utf8File (Join-Path $wsEco 'VERSION.dll') 'AUTHOR_V1_dirttown_mod_economy.log_BYTES'
         Write-Utf8File (Join-Path $wsEco 'mod_shop_prices.toml') "a = 1`r`nb = 2`r`n"
@@ -664,7 +688,7 @@ try {
     # Test 6: g350d_pack duplicate protection when subscribed in Steam Workshop
     # --------------------------------------------------------------------------
     Run-TestCase '6. g350d_pack duplicate protection (blocks GitHub local copy + preserves existing local copy)' {
-        $sb = New-SandboxEnv 't6_g350d' 'staging4'
+        $sb = New-SandboxEnv 't6_g350d' 'staging5'
         Write-Utf8File (Join-Path $sb.WsDir '3862313240\mod.toml') "id = 'dq_g350d_45'`n"
         $acfText = @"
 "AppWorkshop"
@@ -708,7 +732,7 @@ try {
     # Test 7: Uninstall with nested directory pruning + protected config preservation
     # --------------------------------------------------------------------------
     Run-TestCase '7. Uninstall with nested directory pruning + protected config preservation' {
-        $sb = New-SandboxEnv 't7_uninstall' 'staging4'
+        $sb = New-SandboxEnv 't7_uninstall' 'staging5'
         $zipPath = Join-Path $sb.Root 'skins.zip'
         New-ZipFromMap -ZipPath $zipPath -Entries @{
             'dxgi.dll' = 'AUTHOR_SKINS_character_skins_config.toml_avatar/dtskins/'
@@ -750,7 +774,7 @@ try {
     # Test 8: Backup & byte-exact Rollback (game files, newly created dirs, saves, tamper check)
     # --------------------------------------------------------------------------
     Run-TestCase '8. Backup & byte-exact Rollback (game files, created dirs, saves, and tamper protection)' {
-        $sb = New-SandboxEnv 't8_rollback' 'staging4'
+        $sb = New-SandboxEnv 't8_rollback' 'staging5'
         $dllPath = Join-Path $sb.GameDir 'VERSION.dll'
         $savPath = Join-Path $sb.ProfDir 'saves\slot1.sav'
         Write-Utf8File $dllPath 'AUTHOR_V1_OLD_dirttown_mod_economy.log_CONTENT'
@@ -811,7 +835,7 @@ try {
     # Test 9: --repair-clean safe vanilla launch recovery + backup & rollback
     # --------------------------------------------------------------------------
     Run-TestCase '9. --repair-clean removes all author DLLs with backup, preserves configs & foreign DLLs, supports rollback' {
-        $sb = New-SandboxEnv 't9_repair' 'staging4'
+        $sb = New-SandboxEnv 't9_repair' 'staging5'
         $fEco   = Join-Path $sb.GameDir 'VERSION.dll'
         $fWinmm = Join-Path $sb.GameDir 'WINMM.dll'
         $fRadio = Join-Path $sb.GameDir 'DirtRadio.exe'
@@ -907,7 +931,7 @@ try {
     # Test 11: Fail-closed SHA256SUMS.txt on GitHub install (fetch error & empty file)
     # --------------------------------------------------------------------------
     Run-TestCase '11. Fail-closed GitHub SHA256SUMS.txt check (aborts on fetch error or empty sums)' {
-        $sb = New-SandboxEnv 't11_failclosed' 'staging4'
+        $sb = New-SandboxEnv 't11_failclosed' 'staging5'
         $paths = @{
             SteamRoot = ''; GameDir = $sb.GameDir; WorkshopDir = $sb.WsDir; WorkshopAcf = ''
             ProfileDir = $sb.ProfDir; StateDir = $sb.StateDir
@@ -988,9 +1012,9 @@ try {
     }
 
     # --------------------------------------------------------------------------
-    # Test 12: Pending Steam staging4 switch (UserConfig=staging4, MountedConfig empty)
+    # Test 12: Pending Steam staging5 switch (UserConfig=staging5, MountedConfig empty)
     # --------------------------------------------------------------------------
-    Run-TestCase '12. Pending Steam branch switch (UserConfig=staging4, MountedConfig empty) warns & blocks DLL install' {
+    Run-TestCase '12. Pending Steam branch switch (UserConfig=staging5, MountedConfig empty) warns & blocks DLL install' {
         $sb = New-SandboxEnv 't12_pending_branch' ''
         $pendingAcf = @"
 "AppState"
@@ -998,11 +1022,11 @@ try {
 	"appid"		"5275590"
 	"name"		"Dirt Town"
 	"StateFlags"		"4"
-	"buildid"		"27634200"
+	"buildid"		"27634278"
 	"UserConfig"
 	{
 		"language"		"russian"
-		"BetaKey"		"staging4"
+		"BetaKey"		"staging5"
 	}
 	"MountedConfig"
 	{
@@ -1014,45 +1038,45 @@ try {
 
         $parsed = Parse-AppManifestAcf $pendingAcf
         Assert-Equal 'public' $parsed.EffectiveBranch 'MountedConfig with empty BetaKey must report public branch'
-        Assert-True (-not $parsed.IsStaging4) 'Pending switch must NOT set IsStaging4 = $true'
-        Assert-True $parsed.PendingSwitch 'PendingSwitch must be $true when UserConfig=staging4 and MountedConfig has no BetaKey'
+        Assert-True (-not $parsed.IsStaging5) 'Pending switch must NOT set IsStaging5 = $true'
+        Assert-True $parsed.PendingSwitch 'PendingSwitch must be $true when UserConfig=staging5 and MountedConfig has no BetaKey'
 
-        # Fallback check: when MountedConfig is completely absent, UserConfig=staging4 still works
+        # Fallback check: when MountedConfig is completely absent, UserConfig=staging5 still works
         $noMountedAcf = @"
 "AppState"
 {
 	"appid"		"5275590"
 	"UserConfig"
 	{
-		"BetaKey"		"staging4"
+		"BetaKey"		"staging5"
 	}
 }
 "@
         $parsedFallback = Parse-AppManifestAcf $noMountedAcf
-        Assert-True $parsedFallback.IsStaging4 'Missing MountedConfig should fall back to UserConfig.BetaKey'
+        Assert-True $parsedFallback.IsStaging5 'Missing MountedConfig should fall back to UserConfig.BetaKey'
 
         $rStat = Invoke-BatCli $script:BatPath @('--status', '--offline', '--lang', 'en', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
         Assert-Equal 0 $rStat.ExitCode 'Status on pending branch should exit 0'
-        Assert-True ($rStat.StdOut -match 'download is not finished yet') 'Dashboard must warn about unfinished staging4 download'
-        Assert-True (-not ($rStat.StdOut -match 'staging4 \[OK\]')) 'Dashboard must NOT show staging4 [OK] while pending'
+        Assert-True ($rStat.StdOut -match 'download is not finished yet') 'Dashboard must warn about unfinished staging5 download'
+        Assert-True (-not ($rStat.StdOut -match 'staging5 \[OK\]')) 'Dashboard must NOT show staging5 [OK] while pending'
 
         $rDiag = Invoke-BatCli $script:BatPath @('--diagnose', '--offline', '--lang', 'en', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
         Assert-Equal 0 $rDiag.ExitCode 'Diagnose on pending branch should exit 0'
-        Assert-True ($rDiag.StdOut -match 'download is not finished yet') 'Diagnose must warn about unfinished staging4 download'
+        Assert-True ($rDiag.StdOut -match 'download is not finished yet') 'Diagnose must warn about unfinished staging5 download'
 
-        # Verify DLL mod install is blocked when staging4 switch is still pending
+        # Verify DLL mod install is blocked when staging5 switch is still pending
         $wsEco = Join-Path $sb.WsDir '3862247526'
         Write-Utf8File (Join-Path $wsEco 'README.txt') 'guide-only'
         $rBlk = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'github', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
-        Assert-True ($rBlk.ExitCode -ne 0) 'DLL install MUST be blocked when staging4 switch is still pending'
-        Assert-True ($rBlk.StdOut -match 'download is not finished yet') 'Block message must explain pending staging4 switch'
+        Assert-True ($rBlk.ExitCode -ne 0) 'DLL install MUST be blocked when staging5 switch is still pending'
+        Assert-True ($rBlk.StdOut -match 'download is not finished yet') 'Block message must explain pending staging5 switch'
     }
 
     # --------------------------------------------------------------------------
     # Test 13: Batch --install all & interactive [1]->[A] cleanly skip ManagedBySteam g350d_pack
     # --------------------------------------------------------------------------
     Run-TestCase '13. Batch --install all & interactive [1]->[A] cleanly skip Steam-subscribed g350d_pack' {
-        $sb = New-SandboxEnv 't13_batch_all' 'staging4'
+        $sb = New-SandboxEnv 't13_batch_all' 'staging5'
         Write-Utf8File (Join-Path $sb.WsDir '3862247526\README.txt') 'guide-only'
         Write-Utf8File (Join-Path $sb.WsDir '3862616563\README.txt') 'guide-only'
         Write-Utf8File (Join-Path $sb.WsDir '3862873969\README.txt') 'guide-only'
@@ -1105,7 +1129,7 @@ try {
     # Test 14: EOF in interactive submenus exits cleanly with code 0 (zero [FATAL])
     # --------------------------------------------------------------------------
     Run-TestCase '14. Redirected stdin EOF in submenus (1, 2, 3, 4, 6, 7) exits 0 with zero [FATAL]' {
-        $sb = New-SandboxEnv 't14_eof' 'staging4'
+        $sb = New-SandboxEnv 't14_eof' 'staging5'
         foreach ($inputSeq in @("1`n", "2`n", "3`n", "3`nA`n", "4`n", "6`n", "6`n1`n", "7`n")) {
             $r = Invoke-BatCli $script:BatPath @('--offline', '--lang', 'en', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir) -StdInText $inputSeq
             Assert-Equal 0 $r.ExitCode ("EOF after input '$($inputSeq.Trim())' must exit 0, got: " + $r.Combined)
@@ -1151,7 +1175,7 @@ try {
         Assert-Equal $true  ([bool](Find-CatalogModById $mergeCat 'explicit_guide').workshop_guide_only) 'Explicit workshop_guide_only=true must be preserved'
 
         # 16c. Guide-only Workshop folder (README.txt only, no VERSION.dll) with stale ACF timestamps
-        $sb = New-SandboxEnv 't16_guide_only' 'staging4'
+        $sb = New-SandboxEnv 't16_guide_only' 'staging5'
         $wsEco = Join-Path $sb.WsDir '3862247526'
         Write-Utf8File (Join-Path $wsEco 'README.txt') "Guide-only Steam Workshop item. Download from GitHub Releases.`n"
         $acfText = @"
@@ -1229,7 +1253,7 @@ try {
     # Test 17: Sibling local bundle auto-detection, offline install all, protected configs & rollback
     # --------------------------------------------------------------------------
     Run-TestCase '17. Local bundle auto-detection, --status, --install all --offline, protected configs & rollback' {
-        $sb = New-SandboxEnv 't17_bundle_all' 'staging4'
+        $sb = New-SandboxEnv 't17_bundle_all' 'staging5'
         $bDir = Join-Path $sb.Root 'DirtTownModPack_v1.0.0'
         $bundle = New-TestBundle -BundleDir $bDir -PackVersion 'v1.0.0'
         $sibBat = Join-Path $bDir 'DirtTownModInstaller.bat'
@@ -1325,7 +1349,7 @@ try {
     # Test 18: Bundle mode Workshop duplicate protection for g350d_pack
     # --------------------------------------------------------------------------
     Run-TestCase '18. Bundle mode Workshop duplicate protection for g350d_pack (skip on all, block single, allow --force-local-native)' {
-        $sb = New-SandboxEnv 't18_bundle_g350d' 'staging4'
+        $sb = New-SandboxEnv 't18_bundle_g350d' 'staging5'
         $bDir = Join-Path $sb.Root 'PackDir'
         $bundle = New-TestBundle -BundleDir $bDir -PackVersion 'v1.0.0'
 
@@ -1375,7 +1399,7 @@ try {
     # --------------------------------------------------------------------------
     Run-TestCase '19. Fail-closed tamper detection in bundle mode (mutated file, manifest vs SHA256SUMS conflict, missing binary hash, unsafe root)' {
         # 19a. Mutated file on disk vs manifest/SHA256SUMS -> abort without writing game files
-        $sbA = New-SandboxEnv 't19a_mutated' 'staging4'
+        $sbA = New-SandboxEnv 't19a_mutated' 'staging5'
         $bDirA = Join-Path $sbA.Root 'PackA'
         [void](New-TestBundle -BundleDir $bDirA -PackVersion 'v1.0.0')
         Write-Utf8File (Join-Path $bDirA 'GameFolder\VERSION.dll') 'TAMPERED_EVIL_DLL_BYTES'
@@ -1386,7 +1410,7 @@ try {
         Assert-True (-not [System.IO.File]::Exists((Join-Path $sbA.GameDir 'VERSION.dll'))) 'Mutated bundle file must NOT be copied to game dir'
 
         # 19b. Conflicting SHA256SUMS.txt vs PACK_MANIFEST.json -> HashConflict = $true, fail-closed abort
-        $sbB = New-SandboxEnv 't19b_conflict' 'staging4'
+        $sbB = New-SandboxEnv 't19b_conflict' 'staging5'
         $bDirB = Join-Path $sbB.Root 'PackB'
         $bB = New-TestBundle -BundleDir $bDirB -PackVersion 'v1.0.0'
         $badHex = 'f' * 64
@@ -1405,7 +1429,7 @@ try {
         Assert-True (-not [System.IO.File]::Exists((Join-Path $sbB.GameDir 'VERSION.dll'))) 'Conflicting bundle must NOT modify game files'
 
         # 19c. Missing required binary hash (removed from both PACK_MANIFEST.json and SHA256SUMS.txt) -> fail-closed abort
-        $sbC = New-SandboxEnv 't19c_missing_hash' 'staging4'
+        $sbC = New-SandboxEnv 't19c_missing_hash' 'staging5'
         $bDirC = Join-Path $sbC.Root 'PackC'
         $bC = New-TestBundle -BundleDir $bDirC -PackVersion 'v1.0.0'
         $bC.Manifest.mods.mod_economy.sha256.Remove('VERSION.dll')
@@ -1420,7 +1444,7 @@ try {
         Assert-True (-not [System.IO.File]::Exists((Join-Path $sbC.GameDir 'VERSION.dll'))) 'Bundle missing binary hash must NOT write VERSION.dll'
 
         # 19d. Unsafe root traversal in PACK_MANIFEST.json -> rejected by Find-LocalBundleInfo
-        $sbD = New-SandboxEnv 't19d_unsafe_root' 'staging4'
+        $sbD = New-SandboxEnv 't19d_unsafe_root' 'staging5'
         $bDirD = Join-Path $sbD.Root 'PackD'
         $bD = New-TestBundle -BundleDir $bDirD -PackVersion 'v1.0.0'
         $bD.Manifest.mods.mod_economy.root = '../escape'
@@ -1433,7 +1457,7 @@ try {
     # Test 20: Dirt Town: Fast Load (WinPixEventRuntime.dll) full lifecycle
     # --------------------------------------------------------------------------
     Run-TestCase '20. Dirt Town: Fast Load (WinPixEventRuntime.dll) GitHub install, diagnose, foreign DLL guard & protected-file uninstall' {
-        $sb = New-SandboxEnv 't20_fast_load' 'staging4'
+        $sb = New-SandboxEnv 't20_fast_load' 'staging5'
         $dllPayload = 'AUTHOR_FAST_LOAD_dirttown_fast_load.log_fast_load_config.toml_Dirt Town: Fast Load_V1'
         $zipPath = Join-Path $sb.Root 'fast_load.zip'
         New-ZipFromMap -ZipPath $zipPath -Entries @{

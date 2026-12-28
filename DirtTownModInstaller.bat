@@ -20,7 +20,7 @@ if "%DTINST_EC%"=="9009" (
 endlocal & exit /b %DTINST_EC%
 ###DTINST_PS_BEGIN###
 # ==============================================================================
-# Dirt Town Mod Installer v2.2.1 (druidqwerty)
+# Dirt Town Mod Installer v2.3.0 (druidqwerty)
 # Plain-text, zero-obfuscation, PowerShell 5.1+ hybrid .bat mod manager & rescue tool
 # Strictly author's mods only: creator == 76561198068633311, AppID == 5275590
 # Source & CI Releases: https://github.com/druidqwerty/DirtTownModInstaller
@@ -57,7 +57,7 @@ public static class DTInstNative {
 }
 
 # --- Constants ---
-$script:AppVersion         = '2.2.1'
+$script:AppVersion         = '2.3.0'
 $script:AuthorName         = 'druidqwerty'
 $script:AuthorSteamId64    = '76561198068633311'
 $script:DirtTownAppId      = 5275590
@@ -100,7 +100,7 @@ $script:EmbeddedCatalogJson = @'
         "mod_shop_prices.unlisted_export.toml",
         "dirttown_mod_economy.log"
       ],
-      "requires_branch": "staging4",
+      "requires_branch": "staging5",
       "requires_pair_update": false,
       "allow_prerelease": false,
       "check_dotnet8_desktop": false,
@@ -113,8 +113,8 @@ $script:EmbeddedCatalogJson = @'
           "mod_shop_prices.local.toml"
         ]
       },
-      "notes_en": "Requires Steam beta branch 'staging4'. Keep your custom price overrides in mod_shop_prices.local.toml so updates never overwrite them.",
-      "notes_ru": "Требуется тестовая ветка Steam «staging4». Личные правки цен храните в mod_shop_prices.local.toml — они сохраняются при обновлениях."
+      "notes_en": "Requires Steam beta branch 'staging5'. Keep your custom price overrides in mod_shop_prices.local.toml so updates never overwrite them.",
+      "notes_ru": "Требуется тестовая ветка Steam «staging5». Личные правки цен храните в mod_shop_prices.local.toml — они сохраняются при обновлениях."
     },
     {
       "id": "dirt_radio",
@@ -135,7 +135,7 @@ $script:EmbeddedCatalogJson = @'
       "protected_files": [
         "%LOCALAPPDATA%\\DirtTownRadio\\*"
       ],
-      "requires_branch": "staging4",
+      "requires_branch": "staging5",
       "requires_pair_update": true,
       "allow_prerelease": true,
       "check_dotnet8_desktop": true,
@@ -152,8 +152,8 @@ $script:EmbeddedCatalogJson = @'
           "DirtRadio"
         ]
       },
-      "notes_en": "Requires Steam beta branch 'staging4', .NET 8 Desktop Runtime x64, and Microsoft Edge WebView2 Runtime. WINMM.dll and DirtRadio.exe are always updated as a pair.",
-      "notes_ru": "Требуется ветка Steam «staging4», .NET 8 Desktop Runtime x64 и Microsoft Edge WebView2 Runtime. WINMM.dll и DirtRadio.exe всегда обновляются строго парой."
+      "notes_en": "Requires Steam beta branch 'staging5', .NET 8 Desktop Runtime x64, and Microsoft Edge WebView2 Runtime. WINMM.dll and DirtRadio.exe are always updated as a pair.",
+      "notes_ru": "Требуется ветка Steam «staging5», .NET 8 Desktop Runtime x64 и Microsoft Edge WebView2 Runtime. WINMM.dll и DirtRadio.exe всегда обновляются строго парой."
     },
     {
       "id": "character_skins",
@@ -178,7 +178,7 @@ $script:EmbeddedCatalogJson = @'
         "character_skins_config.toml",
         "dirttown_character_skins.log"
       ],
-      "requires_branch": "staging4",
+      "requires_branch": "staging5",
       "requires_pair_update": false,
       "allow_prerelease": false,
       "check_dotnet8_desktop": false,
@@ -191,8 +191,8 @@ $script:EmbeddedCatalogJson = @'
           "avatar/dtskins/"
         ]
       },
-      "notes_en": "Requires Steam beta branch 'staging4'. Press F8 in-game to open the Wardrobe. Your selected outfit and settings in character_skins_config.toml are preserved across updates.",
-      "notes_ru": "Требуется ветка Steam «staging4». Нажмите F8 в игре для открытия Гардероба. Выбранный скин и настройки в character_skins_config.toml сохраняются при обновлениях."
+      "notes_en": "Requires Steam beta branch 'staging5'. Press F8 in-game to open the Wardrobe. Your selected outfit and settings in character_skins_config.toml are preserved across updates.",
+      "notes_ru": "Требуется ветка Steam «staging5». Нажмите F8 в игре для открытия Гардероба. Выбранный скин и настройки в character_skins_config.toml сохраняются при обновлениях."
     },
     {
       "id": "fast_load",
@@ -214,7 +214,7 @@ $script:EmbeddedCatalogJson = @'
         "fast_load_data_stamp.cache",
         "dirttown_fast_load.log"
       ],
-      "requires_branch": "staging4",
+      "requires_branch": "staging5",
       "requires_pair_update": false,
       "allow_prerelease": false,
       "check_dotnet8_desktop": false,
@@ -227,8 +227,8 @@ $script:EmbeddedCatalogJson = @'
           "Dirt Town: Fast Load"
         ]
       },
-      "notes_en": "Requires Steam beta branch 'staging4'. Fully compatible with Mod Economy (VERSION.dll), Dirt Town Radio (WINMM.dll), and Character Skins (dxgi.dll). Personal settings in fast_load_config.toml are preserved across updates.",
-      "notes_ru": "Требуется ветка Steam «staging4». Полностью совместим с Mod Economy (VERSION.dll), Dirt Town Radio (WINMM.dll) и Character Skins (dxgi.dll). Личные настройки в fast_load_config.toml сохраняются при обновлениях."
+      "notes_en": "Requires Steam beta branch 'staging5'. Fully compatible with Mod Economy (VERSION.dll), Dirt Town Radio (WINMM.dll), and Character Skins (dxgi.dll). Personal settings in fast_load_config.toml are preserved across updates.",
+      "notes_ru": "Требуется ветка Steam «staging5». Полностью совместим с Mod Economy (VERSION.dll), Dirt Town Radio (WINMM.dll) и Character Skins (dxgi.dll). Личные настройки в fast_load_config.toml сохраняются при обновлениях."
     },
     {
       "id": "g350d_pack",
@@ -251,15 +251,15 @@ $script:EmbeddedCatalogJson = @'
       "check_webview2": false,
       "native_mod_folder": "dq_g350d_45",
       "binary_markers": {},
-      "notes_en": "Native Dirt Town Format 2 mod. When subscribed in Steam Workshop, the game loads it automatically (no manual copy needed). Never enable both Workshop and local mods\\dq_g350d_45 at the same time.",
-      "notes_ru": "Нативный мод Dirt Town (формат 2). При подписке в Steam Workshop игра подключает его сама (перенос не нужен). Не включайте одновременно Workshop и локальную копию в mods\\dq_g350d_45."
+      "notes_en": "Native Dirt Town Format 2 mod, verified on the current Steam beta branch 'staging5'. When subscribed in Steam Workshop, the game loads it automatically (no manual copy needed). Never enable both Workshop and local mods\\dq_g350d_45 at the same time.",
+      "notes_ru": "Нативный мод Dirt Town (формат 2), проверен под актуальной веткой Steam «staging5». При подписке в Steam Workshop игра подключает его сама (перенос не нужен). Не включайте одновременно Workshop и локальную копию в mods\\dq_g350d_45."
     },
     {
       "id": "mod_installer",
       "name_en": "Dirt Town Mod Installer (This Script)",
       "name_ru": "Установщик модов Dirt Town (этот скрипт)",
-      "description_en": "Self-contained plain-text .bat interactive mod installer & rescue tool exclusively for druidqwerty's Dirt Town mods with SHA-256 verification, staging4 branch guard, save backups, and byte-exact rollback.",
-      "description_ru": "Автономный текстовый .bat-установщик и инструмент восстановления запуска строго для модов druidqwerty для Dirt Town с проверкой SHA-256, контролем ветки staging4, бэкапом сейвов и побайтовым откатом.",
+      "description_en": "Self-contained plain-text .bat interactive mod installer & rescue tool exclusively for druidqwerty's Dirt Town mods with SHA-256 verification, staging5 branch guard, save backups, and byte-exact rollback.",
+      "description_ru": "Автономный текстовый .bat-установщик и инструмент восстановления запуска строго для модов druidqwerty для Dirt Town с проверкой SHA-256, контролем ветки staging5, бэкапом сейвов и побайтовым откатом.",
       "workshop_id": "",
       "workshop_guide_only": false,
       "github_repo": "druidqwerty/DirtTownModInstaller",
@@ -1079,7 +1079,7 @@ function Parse-AppManifestAcf {
         MountedBetaKey  = ''
         HasMountedCfg   = $false
         EffectiveBranch = 'unknown'
-        IsStaging4      = $false
+        IsStaging5      = $false
         PendingSwitch   = $false
     }
     $root = Parse-Vdf $Text
@@ -1121,7 +1121,7 @@ function Parse-AppManifestAcf {
         $out.EffectiveBranch = 'public'
     }
 
-    $out.IsStaging4 = $out.EffectiveBranch.Equals('staging4', [System.StringComparison]::OrdinalIgnoreCase)
+    $out.IsStaging5 = $out.EffectiveBranch.Equals('staging5', [System.StringComparison]::OrdinalIgnoreCase)
     return $out
 }
 
@@ -1735,7 +1735,7 @@ function Test-SpecIsProtectedFile {
 }
 
 # ==============================================================================
-# 7. Auto-Detection (Steam, Dirt Town, Branch staging4, Workshop, Profile) & Config
+# 7. Auto-Detection (Steam, Dirt Town, Branch staging5, Workshop, Profile) & Config
 # ==============================================================================
 
 function Get-CandidateSteamRoots {
@@ -1876,7 +1876,7 @@ function Detect-GameBranchInfo {
         MountedBetaKey  = ''
         HasMountedCfg   = $false
         EffectiveBranch = 'unknown'
-        IsStaging4      = $false
+        IsStaging5      = $false
         PendingSwitch   = $false
     }
     if ([string]::IsNullOrWhiteSpace($GameDir) -or -not [System.IO.Directory]::Exists($GameDir)) { return $empty }
@@ -3233,38 +3233,38 @@ function Invoke-InstallOrUpdateMod {
         }
     }
 
-    # staging4 Branch Guard for DLL mods!
-    if ($spec.requires_branch -eq 'staging4' -and -not $Ctx.Paths.BranchInfo.IsStaging4) {
+    # staging5 Branch Guard for DLL mods!
+    if ($spec.requires_branch -eq 'staging5' -and -not $Ctx.Paths.BranchInfo.IsStaging5) {
         $br = $Ctx.Paths.BranchInfo
         if ($Interactive) {
             Write-ColorLine '' 'Yellow'
-            if ($br.PendingSwitch -and $br.UserBetaKey.Equals('staging4', [System.StringComparison]::OrdinalIgnoreCase)) {
+            if ($br.PendingSwitch -and $br.UserBetaKey.Equals('staging5', [System.StringComparison]::OrdinalIgnoreCase)) {
                 Write-ColorLine (Pick-Lang $Ctx.Lang `
-                    "  [!] ВНИМАНИЕ: Steam выбрал 'staging4', но загрузка ветки ещё не завершена (установлена '$($br.EffectiveBranch)') — сначала обновите/запустите Dirt Town в Steam!" `
-                    "  [!] WARNING: Steam selected 'staging4', but download is not finished yet (mounted '$($br.EffectiveBranch)') — launch/update Dirt Town in Steam first!") 'Yellow'
+                    "  [!] ВНИМАНИЕ: Steam выбрал 'staging5', но загрузка ветки ещё не завершена (установлена '$($br.EffectiveBranch)') — сначала обновите/запустите Dirt Town в Steam!" `
+                    "  [!] WARNING: Steam selected 'staging5', but download is not finished yet (mounted '$($br.EffectiveBranch)') — launch/update Dirt Town in Steam first!") 'Yellow'
             } else {
                 Write-ColorLine (Pick-Lang $Ctx.Lang `
-                    "  [!] ВНИМАНИЕ: Ветка игры сейчас '$($br.EffectiveBranch)', а для DLL-модов требуется ветка Steam 'staging4'!" `
-                    "  [!] WARNING: Current game branch is '$($br.EffectiveBranch)', but DLL mods require Steam beta branch 'staging4'!") 'Yellow'
+                    "  [!] ВНИМАНИЕ: Ветка игры сейчас '$($br.EffectiveBranch)', а для DLL-модов требуется ветка Steam 'staging5'!" `
+                    "  [!] WARNING: Current game branch is '$($br.EffectiveBranch)', but DLL mods require Steam beta branch 'staging5'!") 'Yellow'
                 Write-ColorLine (Pick-Lang $Ctx.Lang `
-                    '      Инструкция: Steam -> ПКМ по Dirt Town -> Свойства -> Бета-версии -> выберите «staging4».' `
-                    "      How to switch: Steam -> Right-click Dirt Town -> Properties -> Betas -> select 'staging4'.") 'Yellow'
+                    '      Инструкция: Steam -> ПКМ по Dirt Town -> Свойства -> Бета-версии -> выберите «staging5».' `
+                    "      How to switch: Steam -> Right-click Dirt Town -> Properties -> Betas -> select 'staging5'.") 'Yellow'
             }
-            if (-not (Read-MenuConfirmYes (Pick-Lang $Ctx.Lang '  Всё равно продолжить установку на текущей ветке? [y/N]' '  Continue installing on non-staging4 branch anyway? [y/N]'))) {
+            if (-not (Read-MenuConfirmYes (Pick-Lang $Ctx.Lang '  Всё равно продолжить установку на текущей ветке? [y/N]' '  Continue installing on non-staging5 branch anyway? [y/N]'))) {
                 $res.BranchBlocked = $true
-                $res.Message = Pick-Lang $Ctx.Lang 'Отменено: переключите Dirt Town на ветку Steam «staging4» и повторите.' "Cancelled: switch Dirt Town to Steam beta branch 'staging4' and retry."
+                $res.Message = Pick-Lang $Ctx.Lang 'Отменено: переключите Dirt Town на ветку Steam «staging5» и повторите.' "Cancelled: switch Dirt Town to Steam beta branch 'staging5' and retry."
                 return $res
             }
         } elseif ($br.Found -and -not $Ctx.ForceBranch) {
             $res.BranchBlocked = $true
-            if ($br.PendingSwitch -and $br.UserBetaKey.Equals('staging4', [System.StringComparison]::OrdinalIgnoreCase)) {
+            if ($br.PendingSwitch -and $br.UserBetaKey.Equals('staging5', [System.StringComparison]::OrdinalIgnoreCase)) {
                 $res.Message = Pick-Lang $Ctx.Lang `
-                    "ОСТАНОВЛЕНО: Steam выбрал 'staging4', но загрузка ветки ещё не завершена (активна '$($br.EffectiveBranch)'). Сначала обновите/запустите Dirt Town в Steam (или передайте --force-branch)." `
-                    "BLOCKED: Steam selected 'staging4', but download is not finished yet (mounted '$($br.EffectiveBranch)'). Launch/update Dirt Town in Steam first (or pass --force-branch)."
+                    "ОСТАНОВЛЕНО: Steam выбрал 'staging5', но загрузка ветки ещё не завершена (активна '$($br.EffectiveBranch)'). Сначала обновите/запустите Dirt Town в Steam (или передайте --allow-non-staging5 / --force-branch)." `
+                    "BLOCKED: Steam selected 'staging5', but download is not finished yet (mounted '$($br.EffectiveBranch)'). Launch/update Dirt Town in Steam first (or pass --allow-non-staging5 / --force-branch)."
             } else {
                 $res.Message = Pick-Lang $Ctx.Lang `
-                    "ОСТАНОВЛЕНО: Обнаружена ветка '$($br.EffectiveBranch)' вместо 'staging4'. Переключите в Steam (Свойства -> Бета-версии -> staging4) или передайте --force-branch." `
-                    "BLOCKED: Detected branch '$($br.EffectiveBranch)' instead of 'staging4'. Switch in Steam (Properties -> Betas -> staging4) or pass --force-branch."
+                    "ОСТАНОВЛЕНО: Обнаружена ветка '$($br.EffectiveBranch)' вместо 'staging5'. Переключите в Steam (Свойства -> Бета-версии -> staging5) или передайте --allow-non-staging5 / --force-branch." `
+                    "BLOCKED: Detected branch '$($br.EffectiveBranch)' instead of 'staging5'. Switch in Steam (Properties -> Betas -> staging5) or pass --allow-non-staging5 / --force-branch."
             }
             return $res
         }
@@ -4126,22 +4126,22 @@ function Invoke-Diagnose {
         $issues.Add('missing_game_dir')
     }
 
-    # 2. Branch staging4 check
+    # 2. Branch staging5 check
     $br = $Ctx.Paths.BranchInfo
     if ($br.Found) {
-        if ($br.IsStaging4) {
-            Write-ColorLine ("  [OK]   " + (Pick-Lang $lang 'Ветка Steam: ' 'Steam branch: ') + "staging4 [OK] (build $($br.BuildId))") 'Green'
-        } elseif ($br.PendingSwitch -and $br.UserBetaKey.Equals('staging4', [System.StringComparison]::OrdinalIgnoreCase)) {
-            Write-ColorLine ("  [WARN] " + (Pick-Lang $lang 'Ветка Steam: ' 'Steam branch: ') + "$($br.EffectiveBranch) (build $($br.BuildId)) — " + (Pick-Lang $lang 'Steam выбрал staging4, но загрузка ещё не завершена!' 'Steam selected staging4, but download is not finished yet!')) 'Red'
-            Write-ColorLine ("         " + (Pick-Lang $lang 'Сначала обновите/запустите Dirt Town в Steam, чтобы загрузка staging4 завершилась.' 'Launch/update Dirt Town in Steam first so staging4 finishes downloading.')) 'Yellow'
-            $issues.Add('pending_staging4_switch')
+        if ($br.IsStaging5) {
+            Write-ColorLine ("  [OK]   " + (Pick-Lang $lang 'Ветка Steam: ' 'Steam branch: ') + "staging5 [OK] (build $($br.BuildId))") 'Green'
+        } elseif ($br.PendingSwitch -and $br.UserBetaKey.Equals('staging5', [System.StringComparison]::OrdinalIgnoreCase)) {
+            Write-ColorLine ("  [WARN] " + (Pick-Lang $lang 'Ветка Steam: ' 'Steam branch: ') + "$($br.EffectiveBranch) (build $($br.BuildId)) — " + (Pick-Lang $lang 'Steam выбрал staging5, но загрузка ещё не завершена!' 'Steam selected staging5, but download is not finished yet!')) 'Red'
+            Write-ColorLine ("         " + (Pick-Lang $lang 'Сначала обновите/запустите Dirt Town в Steam, чтобы загрузка staging5 завершилась.' 'Launch/update Dirt Town in Steam first so staging5 finishes downloading.')) 'Yellow'
+            $issues.Add('pending_staging5_switch')
         } else {
-            Write-ColorLine ("  [WARN] " + (Pick-Lang $lang 'Ветка Steam: ' 'Steam branch: ') + "$($br.EffectiveBranch) (build $($br.BuildId)) — " + (Pick-Lang $lang 'НЕ staging4!' 'NOT staging4!')) 'Red'
-            Write-ColorLine ("         " + (Pick-Lang $lang 'DLL-моды работают только на ветке staging4: Steam -> ПКМ по Dirt Town -> Свойства -> Бета-версии -> staging4.' "DLL mods require 'staging4': Steam -> Right-click Dirt Town -> Properties -> Betas -> staging4.")) 'Yellow'
-            $issues.Add('non_staging4')
+            Write-ColorLine ("  [WARN] " + (Pick-Lang $lang 'Ветка Steam: ' 'Steam branch: ') + "$($br.EffectiveBranch) (build $($br.BuildId)) — " + (Pick-Lang $lang 'НЕ staging5!' 'NOT staging5!')) 'Red'
+            Write-ColorLine ("         " + (Pick-Lang $lang 'DLL-моды работают только на ветке staging5: Steam -> ПКМ по Dirt Town -> Свойства -> Бета-версии -> staging5.' "DLL mods require 'staging5': Steam -> Right-click Dirt Town -> Properties -> Betas -> staging5.")) 'Yellow'
+            $issues.Add('non_staging5')
         }
     } else {
-        Write-ColorLine ("  [WARN] " + (Pick-Lang $lang 'Ветка Steam: appmanifest_5275590.acf не найден (проверьте, что выбрана ветка staging4).' 'Steam branch: appmanifest_5275590.acf not found (verify staging4 is selected in Steam).')) 'Yellow'
+        Write-ColorLine ("  [WARN] " + (Pick-Lang $lang 'Ветка Steam: appmanifest_5275590.acf не найден (проверьте, что выбрана ветка staging5).' 'Steam branch: appmanifest_5275590.acf not found (verify staging5 is selected in Steam).')) 'Yellow'
     }
 
     # 3. Running processes
@@ -4406,16 +4406,16 @@ function Show-StatusDashboard {
 
     $gameColor = if ($Ctx.Paths.GameDirValid) { 'Gray' } else { 'Red' }
     Write-ColorLine ("  " + (Pick-Lang $lang 'Игра:     ' 'Game:     ') + $gameStr) $gameColor
-    if ($br.Found -and $br.IsStaging4) {
-        Write-ColorLine ("  " + (Pick-Lang $lang 'Ветка:    ' 'Branch:   ') + "staging4 [OK] (build $($br.BuildId))") 'Green'
-    } elseif ($br.Found -and $br.PendingSwitch -and $br.UserBetaKey.Equals('staging4', [System.StringComparison]::OrdinalIgnoreCase)) {
-        Write-ColorLine ("  " + (Pick-Lang $lang 'Ветка:    ' 'Branch:   ') + "$($br.EffectiveBranch) [WARNING: " + (Pick-Lang $lang 'Steam выбрал staging4, но загрузка ещё не завершена!' 'Steam selected staging4, but download is not finished yet!') + "] (build $($br.BuildId))") 'Red'
+    if ($br.Found -and $br.IsStaging5) {
+        Write-ColorLine ("  " + (Pick-Lang $lang 'Ветка:    ' 'Branch:   ') + "staging5 [OK] (build $($br.BuildId))") 'Green'
+    } elseif ($br.Found -and $br.PendingSwitch -and $br.UserBetaKey.Equals('staging5', [System.StringComparison]::OrdinalIgnoreCase)) {
+        Write-ColorLine ("  " + (Pick-Lang $lang 'Ветка:    ' 'Branch:   ') + "$($br.EffectiveBranch) [WARNING: " + (Pick-Lang $lang 'Steam выбрал staging5, но загрузка ещё не завершена!' 'Steam selected staging5, but download is not finished yet!') + "] (build $($br.BuildId))") 'Red'
         Write-ColorLine ("            " + (Pick-Lang $lang 'Сначала обновите/запустите Dirt Town в Steam!' 'Launch/update Dirt Town in Steam first!')) 'Yellow'
     } elseif ($br.Found) {
-        Write-ColorLine ("  " + (Pick-Lang $lang 'Ветка:    ' 'Branch:   ') + "$($br.EffectiveBranch) [WARNING: " + (Pick-Lang $lang 'НУЖНА ВЕТКА staging4 ДЛЯ DLL-МОДОВ!' "DLL MODS REQUIRE 'staging4'!") + "] (build $($br.BuildId))") 'Red'
-        Write-ColorLine ("            " + (Pick-Lang $lang 'Steam -> ПКМ по Dirt Town -> Свойства -> Бета-версии -> staging4' "Steam -> Right-click Dirt Town -> Properties -> Betas -> staging4")) 'Yellow'
+        Write-ColorLine ("  " + (Pick-Lang $lang 'Ветка:    ' 'Branch:   ') + "$($br.EffectiveBranch) [WARNING: " + (Pick-Lang $lang 'НУЖНА ВЕТКА staging5 ДЛЯ DLL-МОДОВ!' "DLL MODS REQUIRE 'staging5'!") + "] (build $($br.BuildId))") 'Red'
+        Write-ColorLine ("            " + (Pick-Lang $lang 'Steam -> ПКМ по Dirt Town -> Свойства -> Бета-версии -> staging5' "Steam -> Right-click Dirt Town -> Properties -> Betas -> staging5")) 'Yellow'
     } else {
-        Write-ColorLine ("  " + (Pick-Lang $lang 'Ветка:    ' 'Branch:   ') + (Pick-Lang $lang 'неизвестно (appmanifest_5275590.acf не найден; для DLL-модов нужна staging4)' 'unknown (appmanifest_5275590.acf not found; DLL mods require staging4)')) 'Yellow'
+        Write-ColorLine ("  " + (Pick-Lang $lang 'Ветка:    ' 'Branch:   ') + (Pick-Lang $lang 'неизвестно (appmanifest_5275590.acf не найден; для DLL-модов нужна staging5)' 'unknown (appmanifest_5275590.acf not found; DLL mods require staging5)')) 'Yellow'
     }
     Write-ColorLine ("  " + (Pick-Lang $lang 'Workshop: ' 'Workshop: ') + $wsStr) 'DarkGray'
     Write-ColorLine ("  " + (Pick-Lang $lang 'Сейвы:    ' 'Saves:    ') + "$profStr  |  " + (Pick-Lang $lang "Бэкап сейвов: $bakStr" "Save backup: $bakStr")) 'DarkGray'
@@ -4814,8 +4814,8 @@ Dirt Town Mod Installer v$($script:AppVersion) (druidqwerty) — Установ�
 
 Использование:
   DirtTownModInstaller.bat                        Интерактивное меню RU/EN
-  DirtTownModInstaller.bat --status               Показать статус модов и ветки staging4
-  DirtTownModInstaller.bat --diagnose             Диагностика запуска (DLL, staging4, дубли, .NET/WebView2)
+  DirtTownModInstaller.bat --status               Показать статус модов и ветки staging5
+  DirtTownModInstaller.bat --diagnose             Диагностика запуска (DLL, staging5, дубли, .NET/WebView2)
   DirtTownModInstaller.bat --repair-clean         Safe Clean: бэкап + удалить DLL-моды для ванильного запуска
   DirtTownModInstaller.bat --install <id|all>     Установить/обновить мод (mod_economy, dirt_radio, character_skins, fast_load, g350d_pack)
   DirtTownModInstaller.bat --uninstall <id>       Удалить мод (личные конфиги сохраняются, бэкап создаётся)
@@ -4828,7 +4828,8 @@ Dirt Town Mod Installer v$($script:AppVersion) (druidqwerty) — Установ�
   --dry-run                  Только показать план, не менять файлы
   --allow-foreign            Разрешить замену/удаление чужой DLL (осторожно!)
   --force-local-native       Разрешить локальную установку g350d_pack даже при подписке в Workshop
-  --force-branch             Разрешить установку DLL-модов на ветке, отличной от staging4
+  --force-branch             Разрешить установку DLL-модов на ветке, отличной от staging5
+  --allow-non-staging5       Синоним --force-branch (совместимый алиас: --allow-non-staging4)
   --no-save-backup           Не копировать saves/ и player/ в бэкап
   --restore-saves            Восстановить saves/ и player/ при --rollback
   --lang ru|en               Язык вывода
@@ -4845,8 +4846,8 @@ Dirt Town Mod Installer v$($script:AppVersion) (druidqwerty) — Mod Manager & L
 
 Usage:
   DirtTownModInstaller.bat                        Interactive RU/EN menu
-  DirtTownModInstaller.bat --status               Show mod & staging4 branch status
-  DirtTownModInstaller.bat --diagnose             Run launch diagnostics (DLLs, staging4, duplicates, .NET/WebView2)
+  DirtTownModInstaller.bat --status               Show mod & staging5 branch status
+  DirtTownModInstaller.bat --diagnose             Run launch diagnostics (DLLs, staging5, duplicates, .NET/WebView2)
   DirtTownModInstaller.bat --repair-clean         Safe Clean: backup + remove author mod DLLs for vanilla launch
   DirtTownModInstaller.bat --install <id|all>     Install/update mod (mod_economy, dirt_radio, character_skins, fast_load, g350d_pack)
   DirtTownModInstaller.bat --uninstall <id>       Uninstall mod (preserves personal configs, creates backup)
@@ -4859,7 +4860,8 @@ Flags:
   --dry-run                  Simulate only, do not modify disk
   --allow-foreign            Allow overwriting/deleting unrecognized foreign DLLs
   --force-local-native       Allow local g350d_pack install even when subscribed on Workshop
-  --force-branch             Allow installing DLL mods on non-staging4 branch
+  --force-branch             Allow installing DLL mods on non-staging5 branch
+  --allow-non-staging5       Alias for --force-branch (legacy alias: --allow-non-staging4)
   --no-save-backup           Skip backing up saves/ and player/
   --restore-saves            Also restore saves/ and player/ during --rollback
   --lang ru|en               Output language
@@ -4957,7 +4959,8 @@ function Invoke-Main {
             '--allow-foreign'      { $opts.AllowForeign = $true }
             '--force-local-native' { $opts.ForceLocalNative = $true }
             '--force-branch'       { $opts.ForceBranch = $true }
-            '--allow-non-staging4' { $opts.ForceBranch = $true }
+            '--allow-non-staging5' { $opts.ForceBranch = $true }
+            '--allow-non-staging4' { $opts.ForceBranch = $true } # Legacy alias
             '--no-save-backup'     { $opts.NoSaveBackup = $true }
             '--restore-saves'      { $opts.RestoreSaves = $true }
             '--skip-process-check' { $opts.SkipProcessCheck = $true }

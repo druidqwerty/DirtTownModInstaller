@@ -29,7 +29,7 @@
         "mod_shop_prices.unlisted_export.toml",
         "dirttown_mod_economy.log"
       ],
-      "requires_branch": "staging4",
+      "requires_branch": "staging5",
       "requires_pair_update": false,
       "allow_prerelease": false,
       "check_dotnet8_desktop": false,
@@ -42,8 +42,8 @@
           "mod_shop_prices.local.toml"
         ]
       },
-      "notes_en": "Requires Steam beta branch 'staging4'. Keep your custom price overrides in mod_shop_prices.local.toml so updates never overwrite them.",
-      "notes_ru": "Требуется тестовая ветка Steam «staging4». Личные правки цен храните в mod_shop_prices.local.toml — они сохраняются при обновлениях."
+      "notes_en": "Requires Steam beta branch 'staging5'. Keep your custom price overrides in mod_shop_prices.local.toml so updates never overwrite them.",
+      "notes_ru": "Требуется тестовая ветка Steam «staging5». Личные правки цен храните в mod_shop_prices.local.toml — они сохраняются при обновлениях."
     },
     {
       "id": "dirt_radio",
@@ -64,7 +64,7 @@
       "protected_files": [
         "%LOCALAPPDATA%\\DirtTownRadio\\*"
       ],
-      "requires_branch": "staging4",
+      "requires_branch": "staging5",
       "requires_pair_update": true,
       "allow_prerelease": true,
       "check_dotnet8_desktop": true,
@@ -81,8 +81,8 @@
           "DirtRadio"
         ]
       },
-      "notes_en": "Requires Steam beta branch 'staging4', .NET 8 Desktop Runtime x64, and Microsoft Edge WebView2 Runtime. WINMM.dll and DirtRadio.exe are always updated as a pair.",
-      "notes_ru": "Требуется ветка Steam «staging4», .NET 8 Desktop Runtime x64 и Microsoft Edge WebView2 Runtime. WINMM.dll и DirtRadio.exe всегда обновляются строго парой."
+      "notes_en": "Requires Steam beta branch 'staging5', .NET 8 Desktop Runtime x64, and Microsoft Edge WebView2 Runtime. WINMM.dll and DirtRadio.exe are always updated as a pair.",
+      "notes_ru": "Требуется ветка Steam «staging5», .NET 8 Desktop Runtime x64 и Microsoft Edge WebView2 Runtime. WINMM.dll и DirtRadio.exe всегда обновляются строго парой."
     },
     {
       "id": "character_skins",
@@ -107,7 +107,7 @@
         "character_skins_config.toml",
         "dirttown_character_skins.log"
       ],
-      "requires_branch": "staging4",
+      "requires_branch": "staging5",
       "requires_pair_update": false,
       "allow_prerelease": false,
       "check_dotnet8_desktop": false,
@@ -120,8 +120,8 @@
           "avatar/dtskins/"
         ]
       },
-      "notes_en": "Requires Steam beta branch 'staging4'. Press F8 in-game to open the Wardrobe. Your selected outfit and settings in character_skins_config.toml are preserved across updates.",
-      "notes_ru": "Требуется ветка Steam «staging4». Нажмите F8 в игре для открытия Гардероба. Выбранный скин и настройки в character_skins_config.toml сохраняются при обновлениях."
+      "notes_en": "Requires Steam beta branch 'staging5'. Press F8 in-game to open the Wardrobe. Your selected outfit and settings in character_skins_config.toml are preserved across updates.",
+      "notes_ru": "Требуется ветка Steam «staging5». Нажмите F8 в игре для открытия Гардероба. Выбранный скин и настройки в character_skins_config.toml сохраняются при обновлениях."
     },
     {
       "id": "fast_load",
@@ -143,7 +143,7 @@
         "fast_load_data_stamp.cache",
         "dirttown_fast_load.log"
       ],
-      "requires_branch": "staging4",
+      "requires_branch": "staging5",
       "requires_pair_update": false,
       "allow_prerelease": false,
       "check_dotnet8_desktop": false,
@@ -156,8 +156,8 @@
           "Dirt Town: Fast Load"
         ]
       },
-      "notes_en": "Requires Steam beta branch 'staging4'. Fully compatible with Mod Economy (VERSION.dll), Dirt Town Radio (WINMM.dll), and Character Skins (dxgi.dll). Personal settings in fast_load_config.toml are preserved across updates.",
-      "notes_ru": "Требуется ветка Steam «staging4». Полностью совместим с Mod Economy (VERSION.dll), Dirt Town Radio (WINMM.dll) и Character Skins (dxgi.dll). Личные настройки в fast_load_config.toml сохраняются при обновлениях."
+      "notes_en": "Requires Steam beta branch 'staging5'. Fully compatible with Mod Economy (VERSION.dll), Dirt Town Radio (WINMM.dll), and Character Skins (dxgi.dll). Personal settings in fast_load_config.toml are preserved across updates.",
+      "notes_ru": "Требуется ветка Steam «staging5». Полностью совместим с Mod Economy (VERSION.dll), Dirt Town Radio (WINMM.dll) и Character Skins (dxgi.dll). Личные настройки в fast_load_config.toml сохраняются при обновлениях."
     },
     {
       "id": "g350d_pack",
@@ -180,15 +180,15 @@
       "check_webview2": false,
       "native_mod_folder": "dq_g350d_45",
       "binary_markers": {},
-      "notes_en": "Native Dirt Town Format 2 mod. When subscribed in Steam Workshop, the game loads it automatically (no manual copy needed). Never enable both Workshop and local mods\\dq_g350d_45 at the same time.",
-      "notes_ru": "Нативный мод Dirt Town (формат 2). При подписке в Steam Workshop игра подключает его сама (перенос не нужен). Не включайте одновременно Workshop и локальную копию в mods\\dq_g350d_45."
+      "notes_en": "Native Dirt Town Format 2 mod, verified on the current Steam beta branch 'staging5'. When subscribed in Steam Workshop, the game loads it automatically (no manual copy needed). Never enable both Workshop and local mods\\dq_g350d_45 at the same time.",
+      "notes_ru": "Нативный мод Dirt Town (формат 2), проверен под актуальной веткой Steam «staging5». При подписке в Steam Workshop игра подключает его сама (перенос не нужен). Не включайте одновременно Workshop и локальную копию в mods\\dq_g350d_45."
     },
     {
       "id": "mod_installer",
       "name_en": "Dirt Town Mod Installer (This Script)",
       "name_ru": "Установщик модов Dirt Town (этот скрипт)",
-      "description_en": "Self-contained plain-text .bat interactive mod installer & rescue tool exclusively for druidqwerty's Dirt Town mods with SHA-256 verification, staging4 branch guard, save backups, and byte-exact rollback.",
-      "description_ru": "Автономный текстовый .bat-установщик и инструмент восстановления запуска строго для модов druidqwerty для Dirt Town с проверкой SHA-256, контролем ветки staging4, бэкапом сейвов и побайтовым откатом.",
+      "description_en": "Self-contained plain-text .bat interactive mod installer & rescue tool exclusively for druidqwerty's Dirt Town mods with SHA-256 verification, staging5 branch guard, save backups, and byte-exact rollback.",
+      "description_ru": "Автономный текстовый .bat-установщик и инструмент восстановления запуска строго для модов druidqwerty для Dirt Town с проверкой SHA-256, контролем ветки staging5, бэкапом сейвов и побайтовым откатом.",
       "workshop_id": "",
       "workshop_guide_only": false,
       "github_repo": "druidqwerty/DirtTownModInstaller",
