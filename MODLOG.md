@@ -6,6 +6,21 @@
 
 ---
 
+## v3.0.0 — 2026-12-29 · Glass, standalone console and five updated projects
+
+- Integrated reference checks for Mod Economy 1.3.0, Character Skins 1.3.0 (48 outfits), Radio 0.5.0-preview.1, Fast Load 1.1.0 and G 350 d 1.4.0 (revision 11). Uses current releases rather than pinning downloads. Radio stays a preview and the companion is written before the loader.
+- Fixed a reproducible false up-to-date result for a current DLL with old prices or wardrobe data. Check all 529 Field Crew resources for the known build. Recognize manual G 350 d installs; support direct migration from 1.3.1 to 1.4.0 under the original asset ownership and backup rules.
+- GitHub is the only online delivery source. Local archives remain supported. Steam metadata is for game discovery and legacy conflict detection only. A stale ACF entry without files no longer blocks a local install. Both Workshop locations and changed vehicle files are surfaced without modifying them.
+- Local integration: used official release ZIPs, with a local transport mirror and a synthetic game/profile. Previous set 500 files, updated set 588/588 SHA-256, full rollback 507/507 previous files including seven test markers. Separately checked live GitHub metadata. No live game run. See [release notes](docs/RELEASE_v3.0.0.md).
+
+## 3.0.0-dev.1 — 2026-12-29 · local work only
+
+- Separate clone of the 2.3.0 tag. Unchanged mod catalog; integration of refreshed mod versions and publication explicitly deferred.
+- Added portable native Windows desktop entry points: Glass (WPF) and Console (no WPF dependency). Both use the same embedded PowerShell engine. Standalone BAT remains readable and functional.
+- Added offline-first status, selectable sets, import/export of data-only loadouts, review before changes, diagnostics, local integrity reports, backup history and optional software rendering. See [GLASS.md](docs/GLASS.md).
+- Added a writer mutex, local state token for stale plans, stricter verification of the mounted Steam install directory and player profile, and process rechecks around writes. `--verify-files` compares only recorded files; it does not repair or authenticate them.
+- Verification on isolated synthetic game/profile/bundle folders: PowerShell 5.1 engine 36/36 groups, console EXE 20/20, headless WPF 40/40 assertions, real EXE via Windows UI Automation 9/9 in each of normal and software modes. Two independent local builds matched byte for byte. `modkit check` with a private registry passed. No game launch, live download or production release. New mod builds remain untested here.
+
 ## v2.3.0 — 2026-12-28 (Switched branch guard to mandatory Steam `staging5`)
 
 - Bumped `$script:AppVersion` and header comment to `2.3.0` (UTF-8 without BOM, CRLF, zero `.exe`/`.dll` binaries).
@@ -118,7 +133,7 @@
 
 ### Verification
 - `powershell -NoProfile -ExecutionPolicy Bypass -File tests\test_bat_installer.ps1` on Windows PowerShell `5.1.26100.8457`: **15/15 PASS (0 failed)** — UTF-8 no-BOM/CRLF/AST/zero-binary hygiene, launch from tricky path (`Тест & Проверка (1) 'O'Brien' %100%`), `staging4` vs public branch detection & guard + broken `dxgi.dll v1.0.0` detector, foreign DLL protection, Workshop install + `SHA256SUMS.txt` + protected configs + stale Workshop cache downgrade block, Zip-Slip rejection + compressed ZIP extraction, `g350d_pack` duplicate block, uninstall with nested directory pruning, backup & byte-exact rollback (game files + saves + tamper check), `--repair-clean` + rollback, strict author-only Steam API JSON filter + `catalog.json` parity, fail-closed GitHub `SHA256SUMS.txt` check (fetch error & empty sums), pending Steam `staging4` branch switch (`UserConfig=staging4`, empty `MountedConfig`), batch `--install all` / interactive `[1]->[A]` clean skip of Steam-subscribed `g350d_pack`, and EOF-safe submenu handling across `1, 2, 3, 4, 6, 7`.
-- Read-only live verification (`DirtTownModInstaller.bat --status --offline`, `--diagnose --offline`, and redirected-stdin EOF check `< NUL` using temporary `--state-dir`): **EXIT 0**, auto-detected `G:\Steam\steamapps\common\Dirt Town` (`staging4 [OK]`, build `27634278`), Workshop `5275590`, saves `108367583`, `.NET 8.0.33`, `WebView2 159.0.4402.78`, flagged live broken `dxgi.dll v1.0.0` (`07d34cf72fa5...`) and local `mods\dq_g350d_45` duplicate warning without touching game files.
+- Read-only live verification (`DirtTownModInstaller.bat --status --offline`, `--diagnose --offline`, and redirected-stdin EOF check `< NUL` using temporary `--state-dir`): **EXIT 0**, auto-detected the game folder (`staging4 [OK]`, build `27634278`), Workshop `5275590`, the player profile, `.NET 8.0.33`, `WebView2 159.0.4402.78`, flagged live broken `dxgi.dll v1.0.0` (`07d34cf72fa5...`) and local `mods\dq_g350d_45` duplicate warning without touching game files.
 
 ---
 

@@ -9,8 +9,8 @@
       "id": "mod_economy",
       "name_en": "Dirt Town: Mod Economy",
       "name_ru": "Экономика модов (Mod Economy)",
-      "description_en": "Makes modded vehicles, heavy machinery, and attachments purchasable in Forward Station Shop with balanced prices, 4-tab Economy Panel, Sell, Test Drive, and co-op sync.",
-      "description_ru": "Делает всю модовую технику и навесное оборудование платными в магазине передовой станции: сбалансированные цены, панель «Экономика», продажа, тест-драйв и синхронизация в коопе.",
+      "description_en": "279 price rules across 62 equipment packs. Fleet planning, trade-in estimates, test drives and filtered history.",
+      "description_ru": "279 цен для 62 наборов техники. План закупок, сравнение с учётом продажи, тест-драйв и фильтры истории.",
       "workshop_id": "3862247526",
       "workshop_guide_only": true,
       "github_repo": "druidqwerty/DirtTownModEconomy",
@@ -42,22 +42,32 @@
           "mod_shop_prices.local.toml"
         ]
       },
-      "notes_en": "Requires Steam beta branch 'staging5'. Keep your custom price overrides in mod_shop_prices.local.toml so updates never overwrite them.",
-      "notes_ru": "Требуется тестовая ветка Steam «staging5». Личные правки цен храните в mod_shop_prices.local.toml — они сохраняются при обновлениях."
+      "notes_en": "Update VERSION.dll and mod_shop_prices.toml together. Keep custom prices in mod_shop_prices.local.toml. Fleet planning preferences live in the player profile.",
+      "notes_ru": "Устанавливайте VERSION.dll и mod_shop_prices.toml вместе. Личные цены храните в mod_shop_prices.local.toml. План закупок хранится в профиле игрока.",
+      "verified_tag": "v1.3.0",
+      "previous_tag": "v1.2.5",
+      "verified_files": {
+        "VERSION.dll": "560c72055166ae5dc7aa8365fef7af0c54b0fb7c86dfb20944ebb20338f963e8",
+        "mod_shop_prices.toml": "495ff21b3b16980bea28c5eb986894a2fa705943ddcef117a33800b57302f519"
+      },
+      "previous_files": {
+        "VERSION.dll": "a7642d39e2d8a16ce01b77c953068271e27ba37cac4d95a15eb3bbaba55f3fd1",
+        "mod_shop_prices.toml": "4ca434cc4a0dc5a0ef5dd72d6e8403e4b5777a0d64796af7106280078c404df9"
+      }
     },
     {
       "id": "dirt_radio",
       "name_en": "Dirt Town Radio",
       "name_ru": "Радио Dirt Town (Dirt Town Radio)",
-      "description_en": "Synchronized in-cab Yandex Music radio for solo and private co-op. Launches automatically with Dirt Town, includes hotkeys, OSD overlay, and diagnostics.",
-      "description_ru": "Синхронизированное радио Яндекс Музыки в кабине для одиночной игры и коопа. Автозапуск вместе с игрой, горячие клавиши, оверлей OSD и диагностика.",
+      "description_en": "In-cab music, session bookmarks and history, hold-to-duck and a now-playing card. Preview for solo and private co-op.",
+      "description_ru": "Музыка в кабине, закладки и история на время сеанса, приглушение по удержанию и карточка трека. Предварительная версия для одиночной игры и частного кооператива.",
       "workshop_id": "3862616563",
       "workshop_guide_only": true,
       "github_repo": "druidqwerty/DirtTownRadio",
       "install_type": "game_root_files",
       "files": [
-        "WINMM.dll",
-        "DirtRadio.exe"
+        "DirtRadio.exe",
+        "WINMM.dll"
       ],
       "directories": [],
       "text_config_files": [],
@@ -82,14 +92,24 @@
         ]
       },
       "notes_en": "Requires Steam beta branch 'staging5', .NET 8 Desktop Runtime x64, and Microsoft Edge WebView2 Runtime. WINMM.dll and DirtRadio.exe are always updated as a pair.",
-      "notes_ru": "Требуется ветка Steam «staging5», .NET 8 Desktop Runtime x64 и Microsoft Edge WebView2 Runtime. WINMM.dll и DirtRadio.exe всегда обновляются строго парой."
+      "notes_ru": "Требуется ветка Steam «staging5», .NET 8 Desktop Runtime x64 и Microsoft Edge WebView2 Runtime. WINMM.dll и DirtRadio.exe всегда обновляются строго парой.",
+      "verified_tag": "v0.5.0-preview.1",
+      "previous_tag": "v0.4.0-preview.2",
+      "verified_files": {
+        "WINMM.dll": "2b8e5218e87a3946ffb0e266f319182249a4b90034f93ffa0a4dab23cf1d3dea",
+        "DirtRadio.exe": "f8d261078f22dcccbe5a2b463779cde1b9f2a932e22c7918ecd6d7057b78bd8a"
+      },
+      "previous_files": {
+        "WINMM.dll": "00267861014a452cb0d966c90f96514f46f8a043351b646fbc6bd41b73441bd9",
+        "DirtRadio.exe": "30cb1df1ea67997490c9fd83de14d65f78dcc91b462431a6a201506f9fbd5619"
+      }
     },
     {
       "id": "character_skins",
-      "name_en": "Dirt Town: Character Skins Pack (40 Outfits)",
-      "name_ru": "Набор скинов персонажей (40 образов)",
-      "description_en": "Adds 40 detailed 3D crew outfits (construction, heavy machinery, rescue, expedition) with an in-game F8 Wardrobe selector and full compatibility with Mod Economy & Radio.",
-      "description_ru": "Добавляет 40 детальных 3D-образов рабочих, операторов, спасателей и экспедиционников с внутриигровым гардеробом по F8. Полностью совместим с Mod Economy и Radio.",
+      "name_en": "Dirt Town: Character Skins Pack (48 Outfits)",
+      "name_ru": "Набор скинов персонажей (48 образов)",
+      "description_en": "48 custom summer and winter outfits. Use the F8 wardrobe for private fitting, favorites and a non-repeating shuffle.",
+      "description_ru": "48 образов на лето и зиму. В гардеробе F8: примерка без смены одежды у других игроков, избранное и случайный выбор без повторов.",
       "workshop_id": "3862873969",
       "workshop_guide_only": true,
       "github_repo": "druidqwerty/DirtTownCharacterSkins",
@@ -120,15 +140,25 @@
           "avatar/dtskins/"
         ]
       },
-      "notes_en": "Requires Steam beta branch 'staging5'. Press F8 in-game to open the Wardrobe. Your selected outfit and settings in character_skins_config.toml are preserved across updates.",
-      "notes_ru": "Требуется ветка Steam «staging5». Нажмите F8 в игре для открытия Гардероба. Выбранный скин и настройки в character_skins_config.toml сохраняются при обновлениях."
+      "notes_en": "Update dxgi.dll and character_skins together. P to try on, Enter to equip, F to favorite. Your character_skins_config.toml is preserved.",
+      "notes_ru": "Обновляйте dxgi.dll вместе с папкой character_skins. P — примерка, Enter — надеть, F — избранное. Личный character_skins_config.toml сохраняется.",
+      "verified_tag": "v1.3.0",
+      "previous_tag": "v1.2.2",
+      "verified_files": {
+        "dxgi.dll": "bf0c67315a4db9fbdbf82f5a1229d420704a6277627baf58ca3dec02f9a8b449",
+        "character_skins/skins.toml": "40f02d99f650d1537960ddb6839b93929c0007e1dbc8e0a0511b162a5401ab96"
+      },
+      "previous_files": {
+        "dxgi.dll": "12a5d2afeaab3247433d66a01258a96854c3bdc17ce9f56732c47471fccf725a",
+        "character_skins/skins.toml": "bafe66901f3c44b96f27007de380974c590263a03eb798fdf5bae3c379a73a56"
+      }
     },
     {
       "id": "fast_load",
       "name_en": "Dirt Town: Fast Load",
       "name_ru": "Ускоритель загрузки (Fast Load)",
-      "description_en": "Accelerates mod preview rendering (~4x faster + per-item hardlink cache), startup data_stamp hashing (4.6s -> <1ms), data.pack mmap & RAM LRU caching, and skips read-only GPU stalls.",
-      "description_ru": "Ускоряет генерацию превью модов (~в 4 раза быстрее + попредметный hardlink-кэш), хэширование data_stamp (4,6 с -> <1 мс), чтение data.pack (PackMmap + LRU) и убирает простои GPU.",
+      "description_en": "Preview, texture and data caches. Adaptive mode handles large queues; reuse mode keeps existing previews without new captures.",
+      "description_ru": "Кэш превью, текстур и игровых данных. Режим adaptive ускоряет большие очереди, reuse использует готовые картинки без пересъёмки.",
       "workshop_id": "3864281015",
       "workshop_guide_only": true,
       "github_repo": "druidqwerty/DirtTownFastLoad",
@@ -156,15 +186,23 @@
           "Dirt Town: Fast Load"
         ]
       },
-      "notes_en": "Requires Steam beta branch 'staging5'. Fully compatible with Mod Economy (VERSION.dll), Dirt Town Radio (WINMM.dll), and Character Skins (dxgi.dll). Personal settings in fast_load_config.toml are preserved across updates.",
-      "notes_ru": "Требуется ветка Steam «staging5». Полностью совместим с Mod Economy (VERSION.dll), Dirt Town Radio (WINMM.dll) и Character Skins (dxgi.dll). Личные настройки в fast_load_config.toml сохраняются при обновлениях."
+      "notes_en": "Only WinPixEventRuntime.dll is updated. Your fast_load_config.toml is kept. The cache index rebuilds automatically.",
+      "notes_ru": "Обновляется только WinPixEventRuntime.dll. Настройки в fast_load_config.toml не меняются. Индекс кэша перестроится автоматически.",
+      "verified_tag": "v1.1.0",
+      "previous_tag": "v1.0.2",
+      "verified_files": {
+        "WinPixEventRuntime.dll": "b823b5e142a5e14bdd268728d05a43d9935065595cf0c2b266d500ccac43f5f7"
+      },
+      "previous_files": {
+        "WinPixEventRuntime.dll": "e21c3ff007f77f201720482666875d0419b10b23c1db34e88df2920d9cdb1fe3"
+      }
     },
     {
       "id": "g350d_pack",
-      "name_en": "Mercedes-Benz G 350 d | Station Wagon 4.5 Pack",
-      "name_ru": "Mercedes-Benz G 350 d | Пак Station Wagon 4.5",
-      "description_en": "Eight detailed W464 G 350 d expedition units (Station Wagon 4.5, High Trail, Snowcat, Expedition 6x6, 6x6 Crane, 6x6 Heavy Tipper, Plow, Expedition Ramp Trailer) with opening doors/hood, 3D OM 656 engine bay, and first-person cabin.",
-      "description_ru": "Восемь детальных единиц техники W464 G 350 d (Station Wagon 4.5, High Trail, Snowcat, Expedition 6x6, 6x6 Crane / КМУ, 6x6 Heavy Tipper / самосвал, Plow / отвал, Expedition Ramp Trailer / экспедиционный прицеп) с открываемыми дверями/капотом, 3D-дизелем OM 656 и салоном от 1-го лица.",
+      "name_en": "Mercedes-Benz G 350 d | Expedition Pack",
+      "name_ru": "Mercedes-Benz G 350 d | Экспедиционный набор",
+      "description_en": "Seven trucks and an expedition trailer. Digital dash, hitch status, Home to close panels, and precision controls for crane and plow.",
+      "description_ru": "Семь внедорожников и прицеп. Цифровая панель, индикация сцепки, закрытие панелей по Home и точное управление краном и отвалом.",
       "workshop_id": "3862313240",
       "workshop_guide_only": false,
       "github_repo": "druidqwerty/DirtTownG350d",
@@ -180,21 +218,32 @@
       "check_webview2": false,
       "native_mod_folder": "dq_g350d_45",
       "binary_markers": {},
-      "notes_en": "Native Dirt Town Format 2 mod, verified on the current Steam beta branch 'staging5'. When subscribed in Steam Workshop, the game loads it automatically (no manual copy needed). Never enable both Workshop and local mods\\dq_g350d_45 at the same time.",
-      "notes_ru": "Нативный мод Dirt Town (формат 2), проверен под актуальной веткой Steam «staging5». При подписке в Steam Workshop игра подключает его сама (перенос не нужен). Не включайте одновременно Workshop и локальную копию в mods\\dq_g350d_45."
+      "notes_en": "Format 2, no DLL. Updates are on GitHub. Back up personal edits outside mods, disable the old Workshop copy and keep only one version active.",
+      "notes_ru": "Формат 2, без DLL. Обновления выходят на GitHub. Сохраните свои правки вне mods, отключите старую копию Workshop и оставьте только одну активную версию.",
+      "verified_tag": "v1.4.0",
+      "previous_tag": "v1.3.2",
+      "verified_files": {
+        "dq_g350d_45/mod.toml": "e72330c92d7ae08e21a5e2132c40cf76dc4f34d131130a841b73bd4adf8a9903"
+      },
+      "previous_files": {
+        "dq_g350d_45/mod.toml": "a0d87bb37ad55f10a43e632c86eb74fb82cfea9c9ca32c6f7cd79c4a2474ae88"
+      },
+      "verified_revision": 11
     },
     {
       "id": "mod_installer",
-      "name_en": "Dirt Town Mod Installer (This Script)",
-      "name_ru": "Установщик модов Dirt Town (этот скрипт)",
-      "description_en": "Self-contained plain-text .bat interactive mod installer & rescue tool exclusively for druidqwerty's Dirt Town mods with SHA-256 verification, staging5 branch guard, save backups, and byte-exact rollback.",
-      "description_ru": "Автономный текстовый .bat-установщик и инструмент восстановления запуска строго для модов druidqwerty для Dirt Town с проверкой SHA-256, контролем ветки staging5, бэкапом сейвов и побайтовым откатом.",
+      "name_en": "Dirt Town Mod Installer",
+      "name_ru": "Установщик модов Dirt Town",
+      "description_en": "Glass UI, standalone console and plain-text BAT. Loadouts, integrity checks, diagnostics, backups and rollback.",
+      "description_ru": "Интерфейс Glass, отдельная консоль и читаемый BAT. Наборы, проверка целостности, диагностика, резервирование и откат.",
       "workshop_id": "",
       "workshop_guide_only": false,
       "github_repo": "druidqwerty/DirtTownModInstaller",
       "install_type": "self_tool",
       "files": [
-        "DirtTownModInstaller.bat"
+        "DirtTownModInstaller.bat",
+        "DirtTownModInstaller.exe",
+        "DirtTownModInstaller.Console.exe"
       ],
       "directories": [],
       "text_config_files": [],
@@ -206,8 +255,8 @@
       "check_webview2": false,
       "native_mod_folder": "",
       "binary_markers": {},
-      "notes_en": "Distributed exclusively via GitHub Releases (Dirt Town Steam Workshop rules prohibit executables, installers, and OS scripts). Checks GitHub Releases for newer versions.",
-      "notes_ru": "Распространяется исключительно через GitHub Releases (правила Steam Workshop Dirt Town запрещают исполняемые файлы, установщики и системные скрипты). Проверяет обновления на GitHub Releases."
+      "notes_en": "Download from GitHub Releases. Use any one of the three entry points.",
+      "notes_ru": "Загрузки на GitHub Releases. Достаточно одного из трёх вариантов."
     }
   ]
 }

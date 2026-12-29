@@ -9,18 +9,12 @@ set "DTINST_ARG_PACK=%DTINST_ARG_PACK%@@DTINST_ARG@@%~1"
 shift
 goto :dtinst_arg_loop
 :dtinst_arg_done
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $raw=[System.IO.File]::ReadAllText($env:DTINST_SELF,[System.Text.UTF8Encoding]::new($false)); $idx=$raw.IndexOf([char]10+'###DTINST_PS_BEGIN###'); if($idx -lt 0){throw 'Payload marker not found.'}; & ([ScriptBlock]::Create($raw.Substring($idx+1)))"
-set "DTINST_EC=%ERRORLEVEL%"
-if "%DTINST_EC%"=="9009" (
-    if exist "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" (
-        "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $raw=[System.IO.File]::ReadAllText($env:DTINST_SELF,[System.Text.UTF8Encoding]::new($false)); $idx=$raw.IndexOf([char]10+'###DTINST_PS_BEGIN###'); if($idx -lt 0){throw 'Payload marker not found.'}; & ([ScriptBlock]::Create($raw.Substring($idx+1)))"
-        set "DTINST_EC=%ERRORLEVEL%"
-    )
-)
-endlocal & exit /b %DTINST_EC%
+set "DTINST_LIBRARY_ONLY=0"
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -Command "$ErrorActionPreference='Stop'; $raw=[System.IO.File]::ReadAllText($env:DTINST_SELF,[System.Text.UTF8Encoding]::new($false)); $idx=$raw.IndexOf([char]10+'###DTINST_PS_BEGIN###'); if($idx -lt 0){throw 'Payload marker not found.'}; & ([ScriptBlock]::Create($raw.Substring($idx+1)))"
+endlocal & exit /b %ERRORLEVEL%
 ###DTINST_PS_BEGIN###
 # ==============================================================================
-# Dirt Town Mod Installer v2.3.0 (druidqwerty)
+# Dirt Town Mod Installer v3.0.0 (druidqwerty)
 # Plain-text, zero-obfuscation, PowerShell 5.1+ hybrid .bat mod manager & rescue tool
 # Strictly author's mods only: creator == 76561198068633311, AppID == 5275590
 # Source & CI Releases: https://github.com/druidqwerty/DirtTownModInstaller
@@ -57,7 +51,7 @@ public static class DTInstNative {
 }
 
 # --- Constants ---
-$script:AppVersion         = '2.3.0'
+$script:AppVersion         = '3.0.0'
 $script:AuthorName         = 'druidqwerty'
 $script:AuthorSteamId64    = '76561198068633311'
 $script:DirtTownAppId      = 5275590
@@ -80,8 +74,8 @@ $script:EmbeddedCatalogJson = @'
       "id": "mod_economy",
       "name_en": "Dirt Town: Mod Economy",
       "name_ru": "Экономика модов (Mod Economy)",
-      "description_en": "Makes modded vehicles, heavy machinery, and attachments purchasable in Forward Station Shop with balanced prices, 4-tab Economy Panel, Sell, Test Drive, and co-op sync.",
-      "description_ru": "Делает всю модовую технику и навесное оборудование платными в магазине передовой станции: сбалансированные цены, панель «Экономика», продажа, тест-драйв и синхронизация в коопе.",
+      "description_en": "279 price rules across 62 equipment packs. Fleet planning, trade-in estimates, test drives and filtered history.",
+      "description_ru": "279 цен для 62 наборов техники. План закупок, сравнение с учётом продажи, тест-драйв и фильтры истории.",
       "workshop_id": "3862247526",
       "workshop_guide_only": true,
       "github_repo": "druidqwerty/DirtTownModEconomy",
@@ -113,22 +107,32 @@ $script:EmbeddedCatalogJson = @'
           "mod_shop_prices.local.toml"
         ]
       },
-      "notes_en": "Requires Steam beta branch 'staging5'. Keep your custom price overrides in mod_shop_prices.local.toml so updates never overwrite them.",
-      "notes_ru": "Требуется тестовая ветка Steam «staging5». Личные правки цен храните в mod_shop_prices.local.toml — они сохраняются при обновлениях."
+      "notes_en": "Update VERSION.dll and mod_shop_prices.toml together. Keep custom prices in mod_shop_prices.local.toml. Fleet planning preferences live in the player profile.",
+      "notes_ru": "Устанавливайте VERSION.dll и mod_shop_prices.toml вместе. Личные цены храните в mod_shop_prices.local.toml. План закупок хранится в профиле игрока.",
+      "verified_tag": "v1.3.0",
+      "previous_tag": "v1.2.5",
+      "verified_files": {
+        "VERSION.dll": "560c72055166ae5dc7aa8365fef7af0c54b0fb7c86dfb20944ebb20338f963e8",
+        "mod_shop_prices.toml": "495ff21b3b16980bea28c5eb986894a2fa705943ddcef117a33800b57302f519"
+      },
+      "previous_files": {
+        "VERSION.dll": "a7642d39e2d8a16ce01b77c953068271e27ba37cac4d95a15eb3bbaba55f3fd1",
+        "mod_shop_prices.toml": "4ca434cc4a0dc5a0ef5dd72d6e8403e4b5777a0d64796af7106280078c404df9"
+      }
     },
     {
       "id": "dirt_radio",
       "name_en": "Dirt Town Radio",
       "name_ru": "Радио Dirt Town (Dirt Town Radio)",
-      "description_en": "Synchronized in-cab Yandex Music radio for solo and private co-op. Launches automatically with Dirt Town, includes hotkeys, OSD overlay, and diagnostics.",
-      "description_ru": "Синхронизированное радио Яндекс Музыки в кабине для одиночной игры и коопа. Автозапуск вместе с игрой, горячие клавиши, оверлей OSD и диагностика.",
+      "description_en": "In-cab music, session bookmarks and history, hold-to-duck and a now-playing card. Preview for solo and private co-op.",
+      "description_ru": "Музыка в кабине, закладки и история на время сеанса, приглушение по удержанию и карточка трека. Предварительная версия для одиночной игры и частного кооператива.",
       "workshop_id": "3862616563",
       "workshop_guide_only": true,
       "github_repo": "druidqwerty/DirtTownRadio",
       "install_type": "game_root_files",
       "files": [
-        "WINMM.dll",
-        "DirtRadio.exe"
+        "DirtRadio.exe",
+        "WINMM.dll"
       ],
       "directories": [],
       "text_config_files": [],
@@ -153,14 +157,24 @@ $script:EmbeddedCatalogJson = @'
         ]
       },
       "notes_en": "Requires Steam beta branch 'staging5', .NET 8 Desktop Runtime x64, and Microsoft Edge WebView2 Runtime. WINMM.dll and DirtRadio.exe are always updated as a pair.",
-      "notes_ru": "Требуется ветка Steam «staging5», .NET 8 Desktop Runtime x64 и Microsoft Edge WebView2 Runtime. WINMM.dll и DirtRadio.exe всегда обновляются строго парой."
+      "notes_ru": "Требуется ветка Steam «staging5», .NET 8 Desktop Runtime x64 и Microsoft Edge WebView2 Runtime. WINMM.dll и DirtRadio.exe всегда обновляются строго парой.",
+      "verified_tag": "v0.5.0-preview.1",
+      "previous_tag": "v0.4.0-preview.2",
+      "verified_files": {
+        "WINMM.dll": "2b8e5218e87a3946ffb0e266f319182249a4b90034f93ffa0a4dab23cf1d3dea",
+        "DirtRadio.exe": "f8d261078f22dcccbe5a2b463779cde1b9f2a932e22c7918ecd6d7057b78bd8a"
+      },
+      "previous_files": {
+        "WINMM.dll": "00267861014a452cb0d966c90f96514f46f8a043351b646fbc6bd41b73441bd9",
+        "DirtRadio.exe": "30cb1df1ea67997490c9fd83de14d65f78dcc91b462431a6a201506f9fbd5619"
+      }
     },
     {
       "id": "character_skins",
-      "name_en": "Dirt Town: Character Skins Pack (40 Outfits)",
-      "name_ru": "Набор скинов персонажей (40 образов)",
-      "description_en": "Adds 40 detailed 3D crew outfits (construction, heavy machinery, rescue, expedition) with an in-game F8 Wardrobe selector and full compatibility with Mod Economy & Radio.",
-      "description_ru": "Добавляет 40 детальных 3D-образов рабочих, операторов, спасателей и экспедиционников с внутриигровым гардеробом по F8. Полностью совместим с Mod Economy и Radio.",
+      "name_en": "Dirt Town: Character Skins Pack (48 Outfits)",
+      "name_ru": "Набор скинов персонажей (48 образов)",
+      "description_en": "48 custom summer and winter outfits. Use the F8 wardrobe for private fitting, favorites and a non-repeating shuffle.",
+      "description_ru": "48 образов на лето и зиму. В гардеробе F8: примерка без смены одежды у других игроков, избранное и случайный выбор без повторов.",
       "workshop_id": "3862873969",
       "workshop_guide_only": true,
       "github_repo": "druidqwerty/DirtTownCharacterSkins",
@@ -191,15 +205,25 @@ $script:EmbeddedCatalogJson = @'
           "avatar/dtskins/"
         ]
       },
-      "notes_en": "Requires Steam beta branch 'staging5'. Press F8 in-game to open the Wardrobe. Your selected outfit and settings in character_skins_config.toml are preserved across updates.",
-      "notes_ru": "Требуется ветка Steam «staging5». Нажмите F8 в игре для открытия Гардероба. Выбранный скин и настройки в character_skins_config.toml сохраняются при обновлениях."
+      "notes_en": "Update dxgi.dll and character_skins together. P to try on, Enter to equip, F to favorite. Your character_skins_config.toml is preserved.",
+      "notes_ru": "Обновляйте dxgi.dll вместе с папкой character_skins. P — примерка, Enter — надеть, F — избранное. Личный character_skins_config.toml сохраняется.",
+      "verified_tag": "v1.3.0",
+      "previous_tag": "v1.2.2",
+      "verified_files": {
+        "dxgi.dll": "bf0c67315a4db9fbdbf82f5a1229d420704a6277627baf58ca3dec02f9a8b449",
+        "character_skins/skins.toml": "40f02d99f650d1537960ddb6839b93929c0007e1dbc8e0a0511b162a5401ab96"
+      },
+      "previous_files": {
+        "dxgi.dll": "12a5d2afeaab3247433d66a01258a96854c3bdc17ce9f56732c47471fccf725a",
+        "character_skins/skins.toml": "bafe66901f3c44b96f27007de380974c590263a03eb798fdf5bae3c379a73a56"
+      }
     },
     {
       "id": "fast_load",
       "name_en": "Dirt Town: Fast Load",
       "name_ru": "Ускоритель загрузки (Fast Load)",
-      "description_en": "Accelerates mod preview rendering (~4x faster + per-item hardlink cache), startup data_stamp hashing (4.6s -> <1ms), data.pack mmap & RAM LRU caching, and skips read-only GPU stalls.",
-      "description_ru": "Ускоряет генерацию превью модов (~в 4 раза быстрее + попредметный hardlink-кэш), хэширование data_stamp (4,6 с -> <1 мс), чтение data.pack (PackMmap + LRU) и убирает простои GPU.",
+      "description_en": "Preview, texture and data caches. Adaptive mode handles large queues; reuse mode keeps existing previews without new captures.",
+      "description_ru": "Кэш превью, текстур и игровых данных. Режим adaptive ускоряет большие очереди, reuse использует готовые картинки без пересъёмки.",
       "workshop_id": "3864281015",
       "workshop_guide_only": true,
       "github_repo": "druidqwerty/DirtTownFastLoad",
@@ -227,15 +251,23 @@ $script:EmbeddedCatalogJson = @'
           "Dirt Town: Fast Load"
         ]
       },
-      "notes_en": "Requires Steam beta branch 'staging5'. Fully compatible with Mod Economy (VERSION.dll), Dirt Town Radio (WINMM.dll), and Character Skins (dxgi.dll). Personal settings in fast_load_config.toml are preserved across updates.",
-      "notes_ru": "Требуется ветка Steam «staging5». Полностью совместим с Mod Economy (VERSION.dll), Dirt Town Radio (WINMM.dll) и Character Skins (dxgi.dll). Личные настройки в fast_load_config.toml сохраняются при обновлениях."
+      "notes_en": "Only WinPixEventRuntime.dll is updated. Your fast_load_config.toml is kept. The cache index rebuilds automatically.",
+      "notes_ru": "Обновляется только WinPixEventRuntime.dll. Настройки в fast_load_config.toml не меняются. Индекс кэша перестроится автоматически.",
+      "verified_tag": "v1.1.0",
+      "previous_tag": "v1.0.2",
+      "verified_files": {
+        "WinPixEventRuntime.dll": "b823b5e142a5e14bdd268728d05a43d9935065595cf0c2b266d500ccac43f5f7"
+      },
+      "previous_files": {
+        "WinPixEventRuntime.dll": "e21c3ff007f77f201720482666875d0419b10b23c1db34e88df2920d9cdb1fe3"
+      }
     },
     {
       "id": "g350d_pack",
-      "name_en": "Mercedes-Benz G 350 d | Station Wagon 4.5 Pack",
-      "name_ru": "Mercedes-Benz G 350 d | Пак Station Wagon 4.5",
-      "description_en": "Eight detailed W464 G 350 d expedition units (Station Wagon 4.5, High Trail, Snowcat, Expedition 6x6, 6x6 Crane, 6x6 Heavy Tipper, Plow, Expedition Ramp Trailer) with opening doors/hood, 3D OM 656 engine bay, and first-person cabin.",
-      "description_ru": "Восемь детальных единиц техники W464 G 350 d (Station Wagon 4.5, High Trail, Snowcat, Expedition 6x6, 6x6 Crane / КМУ, 6x6 Heavy Tipper / самосвал, Plow / отвал, Expedition Ramp Trailer / экспедиционный прицеп) с открываемыми дверями/капотом, 3D-дизелем OM 656 и салоном от 1-го лица.",
+      "name_en": "Mercedes-Benz G 350 d | Expedition Pack",
+      "name_ru": "Mercedes-Benz G 350 d | Экспедиционный набор",
+      "description_en": "Seven trucks and an expedition trailer. Digital dash, hitch status, Home to close panels, and precision controls for crane and plow.",
+      "description_ru": "Семь внедорожников и прицеп. Цифровая панель, индикация сцепки, закрытие панелей по Home и точное управление краном и отвалом.",
       "workshop_id": "3862313240",
       "workshop_guide_only": false,
       "github_repo": "druidqwerty/DirtTownG350d",
@@ -251,21 +283,32 @@ $script:EmbeddedCatalogJson = @'
       "check_webview2": false,
       "native_mod_folder": "dq_g350d_45",
       "binary_markers": {},
-      "notes_en": "Native Dirt Town Format 2 mod, verified on the current Steam beta branch 'staging5'. When subscribed in Steam Workshop, the game loads it automatically (no manual copy needed). Never enable both Workshop and local mods\\dq_g350d_45 at the same time.",
-      "notes_ru": "Нативный мод Dirt Town (формат 2), проверен под актуальной веткой Steam «staging5». При подписке в Steam Workshop игра подключает его сама (перенос не нужен). Не включайте одновременно Workshop и локальную копию в mods\\dq_g350d_45."
+      "notes_en": "Format 2, no DLL. Updates are on GitHub. Back up personal edits outside mods, disable the old Workshop copy and keep only one version active.",
+      "notes_ru": "Формат 2, без DLL. Обновления выходят на GitHub. Сохраните свои правки вне mods, отключите старую копию Workshop и оставьте только одну активную версию.",
+      "verified_tag": "v1.4.0",
+      "previous_tag": "v1.3.2",
+      "verified_files": {
+        "dq_g350d_45/mod.toml": "e72330c92d7ae08e21a5e2132c40cf76dc4f34d131130a841b73bd4adf8a9903"
+      },
+      "previous_files": {
+        "dq_g350d_45/mod.toml": "a0d87bb37ad55f10a43e632c86eb74fb82cfea9c9ca32c6f7cd79c4a2474ae88"
+      },
+      "verified_revision": 11
     },
     {
       "id": "mod_installer",
-      "name_en": "Dirt Town Mod Installer (This Script)",
-      "name_ru": "Установщик модов Dirt Town (этот скрипт)",
-      "description_en": "Self-contained plain-text .bat interactive mod installer & rescue tool exclusively for druidqwerty's Dirt Town mods with SHA-256 verification, staging5 branch guard, save backups, and byte-exact rollback.",
-      "description_ru": "Автономный текстовый .bat-установщик и инструмент восстановления запуска строго для модов druidqwerty для Dirt Town с проверкой SHA-256, контролем ветки staging5, бэкапом сейвов и побайтовым откатом.",
+      "name_en": "Dirt Town Mod Installer",
+      "name_ru": "Установщик модов Dirt Town",
+      "description_en": "Glass UI, standalone console and plain-text BAT. Loadouts, integrity checks, diagnostics, backups and rollback.",
+      "description_ru": "Интерфейс Glass, отдельная консоль и читаемый BAT. Наборы, проверка целостности, диагностика, резервирование и откат.",
       "workshop_id": "",
       "workshop_guide_only": false,
       "github_repo": "druidqwerty/DirtTownModInstaller",
       "install_type": "self_tool",
       "files": [
-        "DirtTownModInstaller.bat"
+        "DirtTownModInstaller.bat",
+        "DirtTownModInstaller.exe",
+        "DirtTownModInstaller.Console.exe"
       ],
       "directories": [],
       "text_config_files": [],
@@ -277,8 +320,8 @@ $script:EmbeddedCatalogJson = @'
       "check_webview2": false,
       "native_mod_folder": "",
       "binary_markers": {},
-      "notes_en": "Distributed exclusively via GitHub Releases (Dirt Town Steam Workshop rules prohibit executables, installers, and OS scripts). Checks GitHub Releases for newer versions.",
-      "notes_ru": "Распространяется исключительно через GitHub Releases (правила Steam Workshop Dirt Town запрещают исполняемые файлы, установщики и системные скрипты). Проверяет обновления на GitHub Releases."
+      "notes_en": "Download from GitHub Releases. Use any one of the three entry points.",
+      "notes_ru": "Загрузки на GitHub Releases. Достаточно одного из трёх вариантов."
     }
   ]
 }
@@ -678,6 +721,15 @@ function Format-ByteSize {
     if ($Bytes -lt (1024 * 1024)) { return ('{0:N1} KB' -f ($Bytes / 1024.0)) }
     if ($Bytes -lt (1024 * 1024 * 1024)) { return ('{0:N2} MB' -f ($Bytes / (1024.0 * 1024.0))) }
     return ('{0:N2} GB' -f ($Bytes / (1024.0 * 1024.0 * 1024.0)))
+}
+
+function Assert-GameClosedForWrite {
+    param($Ctx)
+    if ($Ctx.SkipProcessCheck -or $Ctx.DryRun) { return }
+    $active = @(Get-RunningGameProcesses)
+    if ($active.Count) {
+        throw ((Pick-Lang $Ctx.Lang 'Операция остановлена. Сначала закройте: ' 'Operation stopped. Close first: ') + ($active -join ', '))
+    }
 }
 
 function Get-RunningGameProcesses {
@@ -1090,6 +1142,7 @@ function Parse-AppManifestAcf {
     $out.AppId      = Get-VdfIntCI $appState 'appid' 0
     $out.BuildId    = Get-VdfStringCI $appState 'buildid' ''
     $out.StateFlags = Get-VdfStringCI $appState 'StateFlags' ''
+    $out.InstallDir = Get-VdfStringCI $appState 'installdir' ''
 
     $userCfg = Get-VdfChildCI $appState 'UserConfig'
     if ($null -ne $userCfg -and $userCfg.IsSection) {
@@ -1268,7 +1321,7 @@ function Locate-ExtractedSourceRoot {
 }
 
 # ==============================================================================
-# 5. Network, Steam Strictly-Author-Only Filter & GitHub Releases Client
+# 5. GitHub Releases client; legacy Workshop data is local and read-only
 # ==============================================================================
 
 function Invoke-HttpTextRequest {
@@ -1400,63 +1453,6 @@ function Invoke-HttpDownloadFile {
     }
 }
 
-function Extract-WorkshopIdsFromHtml {
-    param([string]$Html)
-    $seen = @{}
-    $out = New-Object System.Collections.Generic.List[string]
-    if ([string]::IsNullOrEmpty($Html)) { return @() }
-    $matchesCol = [regex]::Matches($Html, 'data-publishedfileid="(\d+)"')
-    foreach ($m in $matchesCol) {
-        $id = $m.Groups[1].Value
-        if (-not $seen.ContainsKey($id)) {
-            $seen[$id] = $true
-            $out.Add($id)
-        }
-    }
-    return [string[]]$out.ToArray()
-}
-
-function Parse-AndFilterSteamDetailsJson {
-    param(
-        [string]$JsonText,
-        [string]$RequiredCreatorSteamId64 = $script:AuthorSteamId64,
-        [int64]$RequiredAppId = $script:DirtTownAppId
-    )
-    $result = New-Object System.Collections.Generic.List[object]
-    if ([string]::IsNullOrWhiteSpace($JsonText)) { return @() }
-    $root = ConvertFrom-Json -InputObject $JsonText
-    $resp = Get-Prop $root 'response' $null
-    if ($null -eq $resp) { throw "Missing 'response' object in Steam API payload" }
-    $details = Get-Prop $resp 'publishedfiledetails' $null
-    if ($null -eq $details) { throw "Missing 'publishedfiledetails' array in Steam API payload" }
-
-    foreach ($item in @($details)) {
-        if ($null -eq $item) { continue }
-        $itemRes = Get-PropInt64 $item 'result' 0
-        if ($itemRes -ne 1) { continue }
-
-        $creator = (Get-PropString $item 'creator' '').Trim()
-        $appId = Get-PropInt64 $item 'consumer_app_id' 0
-
-        # STRICT AUTHOR & APP FILTER: never list or touch foreign mods or other games!
-        if ($creator -ne $RequiredCreatorSteamId64) { continue }
-        if ($appId -ne $RequiredAppId) { continue }
-
-        $pfId = (Get-PropString $item 'publishedfileid' '').Trim()
-        if ($pfId -eq '') { continue }
-
-        $result.Add(@{
-            PublishedFileId = $pfId
-            Creator         = $creator
-            ConsumerAppId   = $appId
-            Title           = Get-PropString $item 'title' ''
-            TimeUpdated     = Get-PropInt64 $item 'time_updated' 0
-            FileSize        = Get-PropInt64 $item 'file_size' 0
-        })
-    }
-    return [object[]]$result.ToArray()
-}
-
 function Parse-GitHubReleasesJson {
     param([string]$JsonText, [bool]$AllowPrerelease = $false)
     $out = @{
@@ -1508,59 +1504,6 @@ function Parse-GitHubReleasesJson {
         break
     }
     return $out
-}
-
-function Fetch-AuthorWorkshopIds {
-    param([string]$AuthorSteamId64, [int64]$AppId)
-    $url = "https://steamcommunity.com/profiles/$AuthorSteamId64/myworkshopfiles/?appid=$AppId&p=1&numperpage=30"
-    $resp = Invoke-HttpTextRequest -Method 'GET' -Url $url -TimeoutMs 7000
-    if ($resp.Error -ne '' -or $resp.StatusCode -ne 200) {
-        $errMsg = if ($resp.Error -ne '') { $resp.Error } else { "HTTP $($resp.StatusCode)" }
-        return @{ Ok = $false; Ids = @(); Error = $errMsg }
-    }
-    $ids = Extract-WorkshopIdsFromHtml $resp.Body
-    return @{ Ok = $true; Ids = $ids; Error = '' }
-}
-
-function Fetch-VerifiedSteamDetails {
-    param([string[]]$WorkshopIds, [string]$RequiredCreator, [int64]$RequiredAppId)
-    $clean = New-Object System.Collections.Generic.List[string]
-    $seen = @{}
-    foreach ($rawId in @($WorkshopIds)) {
-        if ([string]::IsNullOrWhiteSpace($rawId)) { continue }
-        $t = $rawId.Trim()
-        if ($t -eq '0' -or $t -notmatch '^\d+$') { continue }
-        if (-not $seen.ContainsKey($t)) {
-            $seen[$t] = $true
-            $clean.Add($t)
-        }
-    }
-    $map = @{}
-    if ($clean.Count -eq 0) { return @{ Ok = $true; Map = $map; Error = '' } }
-
-    $sb = New-Object System.Text.StringBuilder
-    [void]$sb.Append("itemcount=$($clean.Count)")
-    for ($i = 0; $i -lt $clean.Count; $i++) {
-        [void]$sb.Append("&publishedfileids[$i]=$($clean[$i])")
-    }
-    $resp = Invoke-HttpTextRequest -Method 'POST' `
-        -Url 'https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/' `
-        -Body $sb.ToString() `
-        -ContentType 'application/x-www-form-urlencoded' `
-        -TimeoutMs 7000
-    if ($resp.Error -ne '' -or $resp.StatusCode -ne 200) {
-        $errMsg = if ($resp.Error -ne '') { $resp.Error } else { "HTTP $($resp.StatusCode)" }
-        return @{ Ok = $false; Map = $map; Error = $errMsg }
-    }
-    try {
-        $verified = Parse-AndFilterSteamDetailsJson -JsonText $resp.Body -RequiredCreatorSteamId64 $RequiredCreator -RequiredAppId $RequiredAppId
-        foreach ($pf in $verified) {
-            $map[$pf.PublishedFileId] = $pf
-        }
-        return @{ Ok = $true; Map = $map; Error = '' }
-    } catch {
-        return @{ Ok = $false; Map = $map; Error = $_.Exception.Message }
-    }
 }
 
 function Fetch-GitHubLatestRelease {
@@ -1636,6 +1579,11 @@ function Convert-RawModSpec {
         check_webview2        = Get-PropBool $Raw 'check_webview2' $false
         native_mod_folder     = Get-PropString $Raw 'native_mod_folder' ''
         binary_markers        = $markers
+        verified_tag          = Get-PropString $Raw 'verified_tag' ''
+        verified_files        = Get-Prop $Raw 'verified_files' $null
+        previous_tag          = Get-PropString $Raw 'previous_tag' ''
+        previous_files        = Get-Prop $Raw 'previous_files' $null
+        verified_revision     = Get-PropInt64 $Raw 'verified_revision' 0
         notes_en              = Get-PropString $Raw 'notes_en' ''
         notes_ru              = Get-PropString $Raw 'notes_ru' ''
     }
@@ -1673,6 +1621,10 @@ function Merge-RemoteCatalog {
             $replaced = $false
             for ($i = 0; $i -lt $Catalog.Mods.Count; $i++) {
                 if ($Catalog.Mods[$i].id -eq $spec.id) {
+                    # Do not let a cached 2.x catalog undo the new release descriptions.
+                    if ($Catalog.Mods[$i].verified_tag -and !$spec.verified_tag -and (Get-Prop $rm 'workshop_id' $null) -ne $null) {
+                        $replaced = $true; break
+                    }
                     # Remote descriptions may change; install targets and guards ship with the BAT.
                     foreach ($field in @('name_en','name_ru','description_en','description_ru')) {
                         if ($spec[$field] -ne '') { $Catalog.Mods[$i][$field] = $spec[$field] }
@@ -1898,6 +1850,13 @@ function Detect-GameBranchInfo {
                 $parsed = Parse-AppManifestAcf ([System.IO.File]::ReadAllText($cand, $script:Utf8NoBom))
                 if ($parsed.Found) {
                     $parsed.ManifestPath = $cand
+                    $parsed.TargetMatches = $false
+                    $dirName = [string]$parsed.InstallDir
+                    $safe = ''
+                    if ((Test-SafeRelativePath $dirName ([ref]$safe)) -and $safe -notmatch '[/\\]') {
+                        $expected = [IO.Path]::Combine([IO.Path]::GetDirectoryName($cand),'common',$safe)
+                        $parsed.TargetMatches = [IO.Path]::GetFullPath($expected) -eq [IO.Path]::GetFullPath($GameDir).TrimEnd('\')
+                    }
                     return $parsed
                 }
             } catch {}
@@ -2257,7 +2216,7 @@ function Load-AppConfig {
         $lang = Get-PropString $raw 'language' ''
         if ($lang -eq 'ru' -or $lang -eq 'en') { $cfg.language = $lang }
         $src = Get-PropString $raw 'source' 'github'
-        if ($src -eq 'github' -or $src -eq 'workshop') { $cfg.source = $src }
+        if ($src -eq 'github') { $cfg.source = $src }
         $cfg.backup_saves = Get-PropBool $raw 'backup_saves' $true
         $cfg.game_dir     = Get-PropString $raw 'game_dir' ''
         $cfg.workshop_dir = Get-PropString $raw 'workshop_dir' ''
@@ -2271,7 +2230,7 @@ function Save-AppConfig {
     $path = [System.IO.Path]::Combine($StateDir, 'config.json')
     $toSave = @{}
     foreach ($k in $Config.Keys) { $toSave[$k] = $Config[$k] }
-    if (-not $toSave.ContainsKey('source') -or ($toSave['source'] -ne 'github' -and $toSave['source'] -ne 'workshop')) {
+    if (-not $toSave.ContainsKey('source') -or $toSave['source'] -ne 'github') {
         $toSave['source'] = 'github'
     }
     $json = ($toSave | ConvertTo-Json -Depth 6)
@@ -2306,6 +2265,7 @@ function Load-InstalledState {
                     version_tag         = Get-PropString $mr 'version_tag' ''
                     source_time_updated = Get-PropInt64 $mr 'source_time_updated' 0
                     installed_at        = Get-PropInt64 $mr 'installed_at' 0
+                    install_root        = Get-PropString $mr 'install_root' ''
                     files               = $filesMap
                 }
             }
@@ -2465,22 +2425,20 @@ function Test-IsKnownModFile {
         [string]$GameFilePath,
         [string]$GameHash,
         [string]$GameNormHash,
-        [string]$WsHash,
-        [string]$WsNormHash,
         [string]$GhHash,
         $StateRec,
         [bool]$IsTextConfig,
         [string]$BundleHash = '',
         [string]$BundleNormHash = ''
     )
-    if ($WsHash -ne '' -and $GameHash -eq $WsHash) { return $true }
-    if ($IsTextConfig -and $WsNormHash -ne '' -and $GameNormHash -eq $WsNormHash) { return $true }
     if ($GhHash -ne '' -and $GameHash -eq $GhHash) { return $true }
     if ($BundleHash -ne '' -and $GameHash -eq $BundleHash) { return $true }
     if ($IsTextConfig -and $BundleNormHash -ne '' -and $GameNormHash -eq $BundleNormHash) { return $true }
     if ($IsTextConfig -and $BundleHash -ne '' -and $GameNormHash -eq $BundleHash) { return $true }
 
     $normRel = Normalize-RelKey $RelPath
+    if ($GameHash -and ($GameHash -eq (Get-PropString $Spec.verified_files $normRel '') -or
+        $GameHash -eq (Get-PropString $Spec.previous_files $normRel ''))) { return $true }
     if ($normRel.Equals('dxgi.dll', [System.StringComparison]::OrdinalIgnoreCase) -and (Test-IsBrokenDxgiHash $GameHash)) {
         return $true
     }
@@ -2505,6 +2463,75 @@ function Test-IsKnownModFile {
     return $false
 }
 
+function Get-RetiredSourceMessage {
+    param([string]$Lang)
+    return (Pick-Lang $Lang 'Workshop больше не источник установки. Выберите --source github или уже имеющийся архив (--source bundle). Ничего не скачано.' 'Workshop is no longer an installation source. Choose --source github or an existing local bundle (--source bundle). Nothing downloaded.')
+}
+
+# The known inventories help recognize manual installs without a network call.
+# They neither select a release to download nor authorize removal of user files.
+$script:G350Stock = @{
+    10 = 'b5700622f69694a9fc4887b997953e087a3c3479a1edecdb6e988bafa959971a'
+    11 = '4045c5c6338eb8ebc885dd034db2b22ebc45515f5f376ebeef4e19a7d370a49b'
+}
+function Get-NativeRevision {
+    param([string]$Folder)
+    Assert-ModPath $Folder 'mod.toml'
+    $file = [IO.Path]::Combine($Folder, 'mod.toml')
+    if (![IO.File]::Exists($file) -or [IO.FileInfo]::new($file).Length -gt 1MB) { return 0 }
+    $front = ([IO.File]::ReadAllText($file,$script:Utf8NoBom) -split '(?m)^\s*\[',2)[0]
+    if ($front -match '(?m)^\s*id\s*=\s*["'']dq_g350d_sw45["'']\s*(?:#.*)?$' -and $front -match '(?m)^\s*version\s*=\s*(\d{1,7})\s*(?:#.*)?$') { return [int]$Matches[1] }
+    return 0
+}
+$script:G350PublishedFiles = @(
+    'cab.luau', 'carriers.toml', 'crane.coarse', 'crane.mesh', 'crane.toml', 'crane.walk.toml'
+    'crane_rig.toml', 'crane_step.luau', 'doors_step.luau', 'engine_load.luau', 'g350d.coarse', 'g350d.mesh'
+    'g350d.toml', 'g350d.walk.toml', 'g350d_horn.wav', 'g350d_hyd_lower.wav', 'g350d_hyd_raise.wav', 'g350d_hyd_relief.wav'
+    'g350d_jolt_1.wav', 'g350d_jolt_2.wav', 'lift.coarse', 'lift.mesh', 'lift.toml', 'lift.walk.toml'
+    'mod.toml', 'plow.coarse', 'plow.mesh', 'plow.toml', 'plow.walk.toml', 'plow_rig.toml'
+    'plow_step.luau', 'road.toml', 'six.coarse', 'six.mesh', 'six.toml', 'six.walk.toml'
+    'snowcat.luau', 'tandem.toml', 'tipper.coarse', 'tipper.mesh', 'tipper.toml', 'tipper.walk.toml'
+    'tipper_rig.toml', 'tracks.coarse', 'tracks.mesh', 'tracks.toml', 'tracks.walk.toml', 'trailer.coarse'
+    'trailer.mesh', 'trailer.toml', 'trailer.walk.toml', 'trailer_rig.toml', 'trailer_step.luau'
+)
+function Get-NativeFingerprint {
+    param([string]$Folder, [string]$ModFolder)
+    $keys = @(foreach ($key in $script:G350PublishedFiles) {
+        Assert-ModPath $Folder $key
+        $f = Join-RelPath $Folder $key
+        if (![IO.File]::Exists($f)) { return '' }
+        "mods/$ModFolder/$key=$(Get-FileSha256 $f)"
+    })
+    return Get-InventoryDigest $keys
+}
+
+function Test-FieldCrew {
+    param([hashtable]$Hashes)
+    # v1.3.0 only. Hash precisely the published 529 catalog files, allowing
+    # unrelated personal files. Newer releases have different loader hashes.
+    $rows = New-Object System.Collections.Generic.List[string]
+    $rows.Add('character_skins/skins.toml=' + $Hashes['character_skins/skins.toml'])
+    foreach ($i in 1..48) {
+        $nn = $i.ToString('00',[Globalization.CultureInfo]::InvariantCulture)
+        foreach ($name in 'head_{0}.skin','gear_{0}.skin','gear_{0}_w.skin','head_{0}.png','gear_{0}.png','gear_{0}_w.png','boots_{0}.png','flannel_{0}.png','pants_{0}.png','puffer_{0}.png','shorts_{0}.png') {
+            $key = 'character_skins/' + ($name -f $nn)
+            if (!$Hashes.ContainsKey($key)) { return $false }
+            $rows.Add("$key=$($Hashes[$key])")
+        }
+    }
+    return (Get-InventoryDigest $rows.ToArray()) -eq '3670f01eb89805e716e4a6f01873222caadad189764d3ab1c5e5ce6aee359269'
+}
+
+function Test-RecordedSet {
+    param($Spec, [hashtable]$Hashes, $Reference)
+    if ($null -eq $Reference) { return $false }
+    foreach ($rel in @($Spec.files) + @($Spec.text_config_files)) {
+        $required = Get-PropString $Reference $rel ''
+        if (!$required -or $Hashes[$rel] -ne $required) { return $false }
+    }
+    return $true
+}
+
 function Invoke-EvaluateSingleMod {
     param($Ctx, $Spec)
     $ev = @{
@@ -2512,17 +2539,14 @@ function Invoke-EvaluateSingleMod {
         Status                   = 'NotSubscribed'
         InstalledInGame          = $false
         WorkshopInAcf            = $false
-        WorkshopDownloaded       = $false
-        WorkshopStale            = $false
-        WorkshopCacheMatchesGame = $false
-        WorkshopAcfTimeUpdated   = [int64]0
-        SteamApiVerified         = $false
-        SteamInfo                = $null
+        LegacyPaths              = @()
         GitHubInfo               = $null
         HasForeignConflict       = $false
         HasBrokenDxgi            = $false
+        IncompleteSet            = $false
         UserConfigModified       = $false
         LocalDuplicateWarning    = $false
+        LocalRevision            = 0
         InGameVersionLabel       = '-'
         AvailableVersionLabel    = '-'
         WorkshopLabel            = ''
@@ -2531,33 +2555,14 @@ function Invoke-EvaluateSingleMod {
     }
 
     $stateRec = if ($Ctx.State.mods.ContainsKey($Spec.id)) { $Ctx.State.mods[$Spec.id] } else { $null }
-    $isGuideOnly = [bool]($Spec.workshop_guide_only -eq $true)
+    # Workshop IDs are legacy conflict detectors, never download sources. An
+    # ACF record often survives removal of the corresponding files.
     $wsModDir = ''
     if (Test-SpecHasWorkshopId $Spec) {
         $wid = $Spec.workshop_id
-        if ($Ctx.Acf.Installed.ContainsKey($wid)) {
-            $ev.WorkshopInAcf = $true
-            $ev.WorkshopAcfTimeUpdated = $Ctx.Acf.Installed[$wid].TimeUpdated
-        }
-        if ($Ctx.Acf.Details.ContainsKey($wid)) {
-            $ev.WorkshopInAcf = $true
-            $det = $Ctx.Acf.Details[$wid]
-            if ($ev.WorkshopAcfTimeUpdated -eq 0) { $ev.WorkshopAcfTimeUpdated = $det.TimeUpdated }
-            if (-not $isGuideOnly -and $det.LatestTimeUpdated -gt $ev.WorkshopAcfTimeUpdated -and $ev.WorkshopAcfTimeUpdated -gt 0) {
-                $ev.WorkshopStale = $true
-            }
-        }
-        if (-not [string]::IsNullOrEmpty($Ctx.Paths.WorkshopDir)) {
-            $wsModDir = [System.IO.Path]::Combine($Ctx.Paths.WorkshopDir, $wid)
-            if ([System.IO.Directory]::Exists($wsModDir)) { $ev.WorkshopDownloaded = $true }
-        }
-        if ($Ctx.SteamDetails.ContainsKey($wid)) {
-            $ev.SteamApiVerified = $true
-            $ev.SteamInfo = $Ctx.SteamDetails[$wid]
-            if (-not $isGuideOnly -and $ev.WorkshopAcfTimeUpdated -gt 0 -and $ev.SteamInfo.TimeUpdated -gt $ev.WorkshopAcfTimeUpdated) {
-                $ev.WorkshopStale = $true
-            }
-        }
+        $ev.WorkshopInAcf = $Ctx.Acf.Valid -and $Ctx.Acf.AppId -eq $script:DirtTownAppId -and
+            ($Ctx.Acf.Installed.ContainsKey($wid) -or $Ctx.Acf.Details.ContainsKey($wid))
+        if ($Ctx.Paths.WorkshopDir) { $wsModDir = [IO.Path]::Combine($Ctx.Paths.WorkshopDir, $wid) }
     }
 
     if ($Ctx.GitHubReleases.ContainsKey($Spec.id)) {
@@ -2590,32 +2595,12 @@ function Invoke-EvaluateSingleMod {
         }
     }
 
-    if (-not (Test-SpecHasWorkshopId $Spec)) {
-        $ev.WorkshopLabel = Pick-Lang $Ctx.Lang 'Только GitHub' 'GitHub only'
-    } elseif ($isGuideOnly) {
-        $ev.WorkshopLabel = "WS $($Spec.workshop_id)" + (Pick-Lang $Ctx.Lang ' (гайд)' ' (guide)')
-    } elseif ($ev.WorkshopDownloaded) {
-        $suffix = if ($ev.WorkshopStale) { Pick-Lang $Ctx.Lang ' (кэш устарел)' ' (stale cache)' } else { Pick-Lang $Ctx.Lang ' (скачан)' ' (downloaded)' }
-        $ev.WorkshopLabel = "WS $($Spec.workshop_id)$suffix"
-    } elseif ($ev.WorkshopInAcf) {
-        $ev.WorkshopLabel = "WS $($Spec.workshop_id)" + (Pick-Lang $Ctx.Lang ' (подписка)' ' (subscribed)')
-    } else {
-        $ev.WorkshopLabel = "WS $($Spec.workshop_id)" + (Pick-Lang $Ctx.Lang ' (нет)' ' (not sub)')
-    }
-
+    $ev.WorkshopLabel = if ($Ctx.Source -eq 'bundle') { Pick-Lang $Ctx.Lang 'без сети' 'offline' } else { 'GitHub' }
     if ($useBundle) {
         $bTag = if ($bMod.Tag -ne '') { $bMod.Tag } elseif ($bInfo.PackVersion -ne '') { $bInfo.PackVersion } else { 'local' }
         $ev.AvailableVersionLabel = "Pack $bTag"
     } elseif ($null -ne $ev.GitHubInfo -and $ev.GitHubInfo.Found -and $ev.GitHubInfo.TagName -ne '') {
         $ev.AvailableVersionLabel = "GH $($ev.GitHubInfo.TagName)"
-    } elseif ($isGuideOnly) {
-        $ev.AvailableVersionLabel = '-'
-    } elseif ($ev.SteamApiVerified -and $ev.SteamInfo.TimeUpdated -gt 0) {
-        $ev.AvailableVersionLabel = 'WS ' + (Format-UnixTime $ev.SteamInfo.TimeUpdated)
-    } elseif ($ev.WorkshopAcfTimeUpdated -gt 0) {
-        $ev.AvailableVersionLabel = 'WS ' + (Format-UnixTime $ev.WorkshopAcfTimeUpdated)
-    } else {
-        $ev.AvailableVersionLabel = '-'
     }
 
     # --- SelfTool ---
@@ -2647,12 +2632,32 @@ function Invoke-EvaluateSingleMod {
                 $hasLocal = $true
             }
         }
-        $hasWsNative = $ev.WorkshopInAcf -or ($wsModDir -ne '' -and [System.IO.File]::Exists([System.IO.Path]::Combine($wsModDir, 'mod.toml')))
-
+        $revision = 0
+        if ($hasLocal) {
+            Assert-ModPath $Ctx.Paths.ProfileDir ("mods/" + $Spec.native_mod_folder)
+            $revision = Get-NativeRevision $localModDir
+            $ev.LocalRevision = $revision
+            if ($Spec.id -eq 'g350d_pack' -and $script:G350Stock.ContainsKey($revision)) {
+                $fingerprint = Get-NativeFingerprint $localModDir $Spec.native_mod_folder
+                if ($fingerprint -ne $script:G350Stock[$revision]) {
+                    $ev.HasForeignConflict = $true
+                    $ev.Warnings.Add((Pick-Lang $Ctx.Lang 'Локальный G 350 d отличается от оригинала. Сохраните папку вне mods и только затем установите чистую версию.' 'Local G 350 d differs from the official package. Save the folder outside mods before installing a clean version.'))
+                }
+            }
+        }
+        $cache = if ($Ctx.Paths.ProfileDirValid) { [IO.Path]::Combine($Ctx.Paths.ProfileDir,'workshop-mods',$Spec.workshop_id) } else { '' }
+        foreach ($legacy in @($wsModDir,$cache)) {
+            if ($legacy -and [IO.File]::Exists([IO.Path]::Combine($legacy,'mod.toml')) -and $legacy -notin $ev.LegacyPaths) { $ev.LegacyPaths += $legacy }
+        }
+        $hasWsNative = $ev.LegacyPaths.Count -gt 0
+        if ($ev.WorkshopInAcf -and !$hasWsNative) {
+            $ev.Warnings.Add((Pick-Lang $Ctx.Lang 'Старая запись Workshop без файлов. Проверьте, что подписка отключена.' 'Legacy Workshop record without files. Make sure the subscription is disabled.'))
+        }
         if ($hasWsNative) {
             $ev.InstalledInGame = $true
             $ev.Status = 'ManagedBySteam'
-            $ev.InGameVersionLabel = 'Steam Workshop'
+            $ev.InGameVersionLabel = if ($revision) { "rev. $revision + Workshop" } else { 'Steam Workshop' }
+            $ev.Warnings.Add((Pick-Lang $Ctx.Lang 'Старая копия Workshop больше не обновляется. Сохраните свои правки вне mods, отключите старую подписку и проверьте файлы заново. Не включайте две копии.' 'The legacy Workshop copy no longer receives updates. Back up local edits outside mods, disable the old subscription and rescan. Keep only one copy active.'))
             if ($hasLocal) {
                 $ev.LocalDuplicateWarning = $true
                 $ev.Warnings.Add((Pick-Lang $Ctx.Lang `
@@ -2662,6 +2667,8 @@ function Invoke-EvaluateSingleMod {
         } elseif ($hasLocal) {
             $ev.InstalledInGame = $true
             $ev.InGameVersionLabel = if ($null -ne $stateRec -and $stateRec.version_tag -ne '') { "Local $($stateRec.version_tag)" } else { Pick-Lang $Ctx.Lang 'Локально (mods)' 'Local (mods)' }
+            if ($revision -gt 0) { $ev.InGameVersionLabel = "rev. $revision" }
+            if ($ev.HasForeignConflict) { $ev.Status = 'ConflictForeign'; return $ev }
             if ($useBundle) {
                 $bundleMatchesLocal = $false
                 if ([System.IO.Directory]::Exists($bMod.RootAbs)) {
@@ -2691,12 +2698,18 @@ function Invoke-EvaluateSingleMod {
                 } else {
                     $ev.Status = 'InstalledLocal'
                 }
-            } elseif ($Ctx.Source -eq 'github' -and $null -ne $ev.GitHubInfo -and $ev.GitHubInfo.Found -and
-                $null -ne $stateRec -and $stateRec.version_tag -ne '' -and
-                (Compare-Semver $ev.GitHubInfo.TagName $stateRec.version_tag) -gt 0) {
-                $ev.Status = 'UpdateAvailable'
             } else {
                 $ev.Status = 'InstalledLocal'
+                $targetTag = if ($ev.GitHubInfo -and $ev.GitHubInfo.Found) { $ev.GitHubInfo.TagName } else { $Spec.verified_tag }
+                if ($Ctx.Source -eq 'github' -and $targetTag) {
+                    if ($revision -gt 0 -and $revision -lt $Spec.verified_revision -and (Compare-Semver $targetTag $Spec.verified_tag) -ge 0) {
+                        $ev.Status = 'UpdateAvailable'
+                    } elseif ($revision -eq $Spec.verified_revision -and (Compare-Semver $targetTag $Spec.verified_tag) -gt 0) {
+                        $ev.Status = 'UpdateAvailable'
+                    } elseif ($stateRec -and $stateRec.version_tag -and !$revision -and (Compare-Semver $targetTag $stateRec.version_tag) -gt 0) {
+                        $ev.Status = 'UpdateAvailable'
+                    }
+                }
             }
         } else {
             if ($useBundle -and [System.IO.File]::Exists([System.IO.Path]::Combine($bMod.RootAbs, 'mod.toml'))) {
@@ -2710,324 +2723,131 @@ function Invoke-EvaluateSingleMod {
         return $ev
     }
 
-    # --- GameRootFiles & GameRootAndDir ---
-    $useWsFiles = ($ev.WorkshopDownloaded -and -not $isGuideOnly)
-    $useBundleFiles = ($null -ne $bMod -and [System.IO.Directory]::Exists($bMod.RootAbs))
-    $allRelSet = New-Object System.Collections.Generic.HashSet[string]([System.StringComparer]::OrdinalIgnoreCase)
-    foreach ($f in $Spec.files) { [void]$allRelSet.Add((Normalize-RelKey $f)) }
-    foreach ($d in $Spec.directories) {
-        if ($useWsFiles) {
-            foreach ($rf in (Collect-RelativeFilesUnderDir $wsModDir $d)) { [void]$allRelSet.Add($rf) }
-        }
-        if ($useBundleFiles) {
-            foreach ($rf in (Collect-RelativeFilesUnderDir $bMod.RootAbs $d)) { [void]$allRelSet.Add($rf) }
-        }
-        if ($Ctx.Paths.GameDirValid) {
-            foreach ($rf in (Collect-RelativeFilesUnderDir $Ctx.Paths.GameDir $d)) { [void]$allRelSet.Add($rf) }
+    # Only local bundles and GitHub supply game-root files. Workshop folders can
+    # contain unrelated launchers or obsolete guides and never establish trust.
+    $bundleFiles = $useBundle -and [IO.Directory]::Exists($bMod.RootAbs)
+    $ghSums = if ($ev.GitHubInfo -and $ev.GitHubInfo.Found) { $ev.GitHubInfo.Sha256Sums } else { @{} }
+    $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $must = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($file in @($Spec.files) + @($Spec.text_config_files)) {
+        [void]$paths.Add($file); [void]$must.Add($file)
+    }
+    $missing = $false
+    $bundleReady = $bundleFiles -and !$bInfo.HashConflict
+    foreach ($folder in $Spec.directories) {
+        $existing = @(if ($Ctx.Paths.GameDirValid) { Collect-RelativeFilesUnderDir $Ctx.Paths.GameDir $folder })
+        if (!$existing.Count) { $missing = $true }
+        foreach ($f in $existing) { [void]$paths.Add($f) }
+        if ($bundleFiles) {
+            $available = @(Collect-RelativeFilesUnderDir $bMod.RootAbs $folder)
+            if (!$available.Count) { $bundleReady = $false }
+            foreach ($f in $available) { [void]$paths.Add($f) }
         }
     }
-    $allRelFiles = @(@($allRelSet) | Sort-Object)
-
-    $wsSums     = if ($useWsFiles) { Read-DirSha256Sums $wsModDir } else { @{} }
-    $ghSums     = if ($null -ne $ev.GitHubInfo -and $ev.GitHubInfo.Found) { $ev.GitHubInfo.Sha256Sums } else { @{} }
-    $bundleSums = if ($null -ne $bMod) { $bMod.Sha256Sums } else { @{} }
-
-    $anyRequiredMissing = $false
-    $allWsRequiredPresent = $useWsFiles
-    $allMatchWorkshop = $useWsFiles
-    $allBundleRequiredPresent = $useBundleFiles
-    $allMatchBundleBin = $useBundleFiles
-    $anyBundleBinChecked = $false
-    $allMatchBundleCfg = $useBundleFiles
-    $anyBundleCfgChecked = $false
-    $allMatchGhBin = ($ghSums.Count -gt 0)
-    $anyGhBinChecked = $false
-    $allMatchGhCfg = ($ghSums.Count -gt 0)
-    $anyGhCfgChecked = $false
-    $allMatchState = ($null -ne $stateRec -and $stateRec.files.Count -gt 0)
-    [int64]$newestGameMtime = 0
-
-    $requiredFilesSet = New-Object System.Collections.Generic.HashSet[string]([System.StringComparer]::OrdinalIgnoreCase)
-    foreach ($rfSpec in $Spec.files) { [void]$requiredFilesSet.Add((Normalize-RelKey $rfSpec)) }
-
-    foreach ($rel in $allRelFiles) {
-        $isCfg = Test-SpecIsTextConfig $Spec $rel
-        $fst = @{
-            RelPath      = $rel
-            Kind         = 'Missing'
-            IsTextConfig = $isCfg
-            GameSha256   = ''
-            SourceSha256 = ''
-            Detail       = ''
+    $actual = @{}
+    $allBundle = $bundleReady
+    $allGh = $ghSums.Count -gt 0
+    $hasGhPayload = $false
+    $mismatchGh = $false
+    $mismatchBundle = $false
+    foreach ($rel in @($paths | Sort-Object)) {
+        $cfg = Test-SpecIsTextConfig $Spec $rel
+        $item = @{ RelPath=$rel; Kind='Missing'; IsTextConfig=$cfg; GameSha256=''; SourceSha256=''; Detail='' }
+        $file = if ($Ctx.Paths.GameDirValid) { Join-RelPath $Ctx.Paths.GameDir $rel } else { '' }
+        $gh = Get-ExpectedHash $ghSums $rel
+        if ($gh) { $hasGhPayload = $true }
+        elseif ($must.Contains($rel)) { $allGh = $false }
+        $bh = ''
+        if ($bundleFiles) {
+            $probe = Join-RelPath $bMod.RootAbs $rel
+            $wanted = Get-ExpectedHash $bMod.Sha256Sums $rel
+            if ($wanted -and !$bInfo.HashConflict -and [IO.File]::Exists($probe) -and (Get-FileSha256 $probe) -eq $wanted) {
+                $bh = $wanted
+            } elseif ($must.Contains($rel) -or $wanted) { $bundleReady = $false; $allBundle = $false }
         }
-
-        $gameFile = if ($Ctx.Paths.GameDirValid) { Join-RelPath $Ctx.Paths.GameDir $rel } else { '' }
-        $wsFile   = if ($useWsFiles) { Join-RelPath $wsModDir $rel } else { '' }
-        $bFile    = if ($useBundleFiles) { Join-RelPath $bMod.RootAbs $rel } else { '' }
-        $gameExists = ($gameFile -ne '' -and [System.IO.File]::Exists($gameFile))
-        $wsExists   = ($wsFile -ne '' -and [System.IO.File]::Exists($wsFile))
-        $bExists    = ($bFile -ne '' -and [System.IO.File]::Exists($bFile))
-
-        if (-not $wsExists) {
-            $allWsRequiredPresent = $false
-            $allMatchWorkshop = $false
+        $item.SourceSha256 = if ($useBundle) { $bh } else { $gh }
+        if (![IO.File]::Exists($file)) {
+            if ($must.Contains($rel)) { $missing = $true }
+            if ($gh) { $allGh = $false; $mismatchGh = $true }
+            if ($bh) { $allBundle = $false; $mismatchBundle = $true }
+            $ev.FileStatuses.Add($item)
+            continue
         }
-        if ($useBundleFiles -and -not $bExists -and $requiredFilesSet.Contains($rel)) {
-            $allBundleRequiredPresent = $false
-        }
-
-        $gameHash = ''; $gameNorm = ''; $wsHash = ''; $wsNorm = ''; $bDiskHash = ''; $bDiskNorm = ''
-        if ($gameExists) {
-            $gameHash = Get-FileSha256 $gameFile
-            if ($isCfg) { $gameNorm = Get-FileSha256NormalizedLf $gameFile }
-            $fst.GameSha256 = $gameHash
-            $mt = Get-FileMtimeUnix $gameFile
-            if ($mt -gt $newestGameMtime) { $newestGameMtime = $mt }
-            if ($rel.Equals('dxgi.dll', [System.StringComparison]::OrdinalIgnoreCase) -and (Test-IsBrokenDxgiHash $gameHash)) {
-                $ev.HasBrokenDxgi = $true
-            }
-        }
-        if ($wsExists) {
-            $wsHash = Get-FileSha256 $wsFile
-            if ($isCfg) { $wsNorm = Get-FileSha256NormalizedLf $wsFile }
-            $fst.SourceSha256 = $wsHash
-        }
-        if ($bExists) {
-            $bDiskHash = Get-FileSha256 $bFile
-            if ($isCfg) { $bDiskNorm = Get-FileSha256NormalizedLf $bFile }
-        }
-
-        $bSumHash = Get-ExpectedHash $bundleSums $rel
-        $bundleHashForKnown = if ($useBundle -and -not $bInfo.HashConflict -and $bSumHash -eq $bDiskHash) { $bSumHash } else { '' }
-        $bundleNormForKnown = if ($isCfg -and $bDiskNorm -ne '' -and ($bSumHash -eq '' -or $bDiskHash -eq $bSumHash -or $bDiskNorm -eq $bSumHash)) { $bDiskNorm } else { '' }
-
-        if ($useBundleFiles -and ($bExists -or $bSumHash -ne '')) {
-            $targetBHash = if ($bDiskHash -ne '') { $bDiskHash } else { $bSumHash }
-            if ($isCfg) {
-                $anyBundleCfgChecked = $true
-                $cfgMatchB = $gameExists -and (($targetBHash -ne '' -and ($gameHash -eq $targetBHash -or $gameNorm -eq $targetBHash)) -or ($bDiskNorm -ne '' -and $gameNorm -eq $bDiskNorm))
-                if (-not $cfgMatchB) { $allMatchBundleCfg = $false }
-            } else {
-                $anyBundleBinChecked = $true
-                if (-not $gameExists -or $targetBHash -eq '' -or $gameHash -ne $targetBHash) { $allMatchBundleBin = $false }
-            }
-            if ($useBundle -and $targetBHash -ne '') { $fst.SourceSha256 = $targetBHash }
-        }
-
-        $ghHash = Get-ExpectedHash $ghSums $rel
-        if ($ghHash -ne '') {
-            if ($isCfg) {
-                $anyGhCfgChecked = $true
-                if (-not $gameExists -or ($gameHash -ne $ghHash -and $gameNorm -ne $ghHash)) { $allMatchGhCfg = $false }
-            } else {
-                $anyGhBinChecked = $true
-                if (-not $gameExists -or $gameHash -ne $ghHash) { $allMatchGhBin = $false }
-            }
-            if ($fst.SourceSha256 -eq '') { $fst.SourceSha256 = $ghHash }
-        }
-
-        if ($null -ne $stateRec) {
-            if (-not $stateRec.files.ContainsKey($rel) -or -not $gameExists) {
-                $allMatchState = $false
-            } else {
-                $sr = $stateRec.files[$rel]
-                $m = ($gameHash -eq $sr.sha256) -or ($isCfg -and $sr.norm_sha256 -ne '' -and $gameNorm -eq $sr.norm_sha256)
-                if (-not $m) { $allMatchState = $false }
-            }
-        }
-
-        if (-not $gameExists) {
-            $fst.Kind = 'Missing'
-            $anyRequiredMissing = $true
-            $allMatchWorkshop = $false
+        Assert-ModPath $Ctx.Paths.GameDir $rel
+        $h = Get-FileSha256 $file
+        $actual[$rel] = $h
+        $norm = if ($cfg) { Get-FileSha256NormalizedLf $file } else { '' }
+        $item.GameSha256 = $h
+        if ($rel -eq 'dxgi.dll' -and (Test-IsBrokenDxgiHash $h)) { $ev.HasBrokenDxgi = $true }
+        $known = Test-IsKnownModFile -Spec $Spec -RelPath $rel -GameFilePath $file -GameHash $h -GameNormHash $norm -GhHash $gh -StateRec $stateRec -IsTextConfig $cfg -BundleHash $bh
+        if (!$known) {
+            $item.Kind = 'ForeignConflict'; $ev.HasForeignConflict = $true
         } else {
-            $known = Test-IsKnownModFile -Spec $Spec -RelPath $rel -GameFilePath $gameFile `
-                -GameHash $gameHash -GameNormHash $gameNorm -WsHash $wsHash -WsNormHash $wsNorm `
-                -GhHash $ghHash -StateRec $stateRec -IsTextConfig $isCfg `
-                -BundleHash $bundleHashForKnown -BundleNormHash $bundleNormForKnown
-            if (-not $known) {
-                $fst.Kind = 'ForeignConflict'
-                $fst.Detail = Pick-Lang $Ctx.Lang 'Не совпадает с хэшем/сигнатурой мода (чужой файл!)' 'Does not match mod hash/signature (foreign file!)'
-                $ev.HasForeignConflict = $true
-                $allMatchWorkshop = $false
-            } else {
-                $matchesWs = $wsExists -and ($gameHash -eq $wsHash -or ($isCfg -and $wsNorm -ne '' -and $gameNorm -eq $wsNorm))
-                $matchesGh = ($ghHash -ne '' -and ($gameHash -eq $ghHash -or ($isCfg -and $gameNorm -eq $ghHash)))
-                $matchesBundle = $useBundleFiles -and (($bundleHashForKnown -ne '' -and ($gameHash -eq $bundleHashForKnown -or ($isCfg -and $gameNorm -eq $bundleHashForKnown))) -or ($isCfg -and $bundleNormForKnown -ne '' -and $gameNorm -eq $bundleNormForKnown))
-                if ($useBundle) {
-                    if ($matchesBundle) {
-                        $fst.Kind = 'Ok'
-                    } elseif ($bExists) {
-                        if ($isCfg) {
-                            $fst.Kind = 'UserModifiedConfig'
-                            $ev.UserConfigModified = $true
-                        } else {
-                            $fst.Kind = 'Differs'
-                        }
-                    } else {
-                        $fst.Kind = 'Ok'
-                    }
-                } elseif ($matchesWs) {
-                    $fst.Kind = 'Ok'
-                } elseif ($matchesGh) {
-                    $fst.Kind = 'Ok'
-                    $allMatchWorkshop = $false
-                } elseif ($wsExists) {
-                    $allMatchWorkshop = $false
-                    if ($isCfg) {
-                        $fst.Kind = 'UserModifiedConfig'
-                        $ev.UserConfigModified = $true
-                    } else {
-                        $fst.Kind = 'Differs'
-                    }
-                } else {
-                    $fst.Kind = 'Ok'
-                }
+            $item.Kind = 'Ok'
+            if ($gh -and $h -ne $gh -and $norm -ne $gh) { $allGh = $false; $mismatchGh = $true }
+            if ($bh -and $h -ne $bh) { $allBundle = $false; $mismatchBundle = $true }
+            if ($item.SourceSha256 -and $item.SourceSha256 -ne $h -and $item.SourceSha256 -ne $norm) {
+                $item.Kind = if ($cfg) { 'UserModifiedConfig' } else { 'Differs' }
+                if ($cfg) { $ev.UserConfigModified = $true }
             }
         }
-        $ev.FileStatuses.Add($fst)
+        $ev.FileStatuses.Add($item)
     }
-
-    foreach ($d in $Spec.directories) {
-        $gFiles = @(if ($Ctx.Paths.GameDirValid) { Collect-RelativeFilesUnderDir $Ctx.Paths.GameDir $d })
-        $wFiles = @(if ($useWsFiles) { Collect-RelativeFilesUnderDir $wsModDir $d })
-        $bFiles = @(if ($useBundleFiles) { Collect-RelativeFilesUnderDir $bMod.RootAbs $d })
-        if ($gFiles.Count -eq 0) { $anyRequiredMissing = $true }
-        if ($wFiles.Count -eq 0) { $allWsRequiredPresent = $false }
-        if ($bFiles.Count -eq 0) { $allBundleRequiredPresent = $false }
-    }
-
-    if ($ev.HasBrokenDxgi) {
-        $ev.Warnings.Add((Pick-Lang $Ctx.Lang `
-            'КРИТИЧНО: Обнаружен устаревший/проблемный dxgi.dll v1.0.0! Обновите Character Skins до v1.0.1+ с GitHub или запустите [3] Починку запуска.' `
-            'CRITICAL: Outdated/broken dxgi.dll v1.0.0 detected! Update Character Skins to v1.0.1+ from GitHub or run [3] Diagnose & Repair.'))
-    }
-    if ($ev.UserConfigModified) {
-        $ev.Warnings.Add((Pick-Lang $Ctx.Lang `
-            'Локальный .toml конфиг был изменён (перед обновлением сохранится в бэкап; личные правки лучше хранить в *.local.toml).' `
-            'Local .toml config was edited (backed up before update; store personal overrides in *.local.toml).'))
-    }
-
     if ($ev.HasForeignConflict) {
-        $ev.Status = 'ConflictForeign'
-        $ev.InGameVersionLabel = Pick-Lang $Ctx.Lang 'Конфликт' 'Conflict'
+        $ev.Status = 'ConflictForeign'; $ev.InGameVersionLabel = Pick-Lang $Ctx.Lang 'Конфликт' 'Conflict'
         return $ev
     }
-
-    if ($anyRequiredMissing) {
-        $ev.InstalledInGame = $false
-        $ev.InGameVersionLabel = '-'
-        if ($isGuideOnly -and $Ctx.Source -eq 'workshop') {
-            $ev.Warnings.Add((Pick-Lang $Ctx.Lang `
-                "В Steam Workshop ($($Spec.workshop_id)) размещён только текстовый гайд по правилам игры — установка идёт с GitHub Releases (--source github)." `
-                "Steam Workshop ($($Spec.workshop_id)) contains a text-only guide per game rules — install from GitHub Releases (--source github)."))
+    $allMatchState = $null -ne $stateRec -and $stateRec.files.Count -gt 0
+    if ($allMatchState) {
+        foreach ($key in $stateRec.files.Keys) {
+            if ($actual[$key] -ne $stateRec.files[$key].sha256) { $allMatchState = $false; break }
         }
-        $ghReady     = ($Ctx.Source -eq 'github' -and $null -ne $ev.GitHubInfo -and $ev.GitHubInfo.Found -and $ev.GitHubInfo.ZipDownloadUrl -ne '')
-        $bundleReady = ($useBundle -and $allBundleRequiredPresent)
-        if ($allWsRequiredPresent -or $ghReady -or $bundleReady) {
-            $ev.Status = 'ReadyToInstall'
-        } else {
-            $ev.Status = 'NotSubscribed'
-        }
+    }
+    $knownNow = Test-RecordedSet $Spec $actual $Spec.verified_files
+    $knownOld = Test-RecordedSet $Spec $actual $Spec.previous_files
+    $knownLoader = $false
+    foreach ($rel in $Spec.files) {
+        if ($rel -match '\.(dll|exe)$' -and $actual[$rel] -and $actual[$rel] -eq (Get-PropString $Spec.verified_files $rel '')) { $knownLoader = $true }
+    }
+    if ($Spec.id -eq 'character_skins' -and $knownNow) { $knownNow = Test-FieldCrew $actual }
+    $live = $null -ne $ev.GitHubInfo -and $ev.GitHubInfo.Found -and $Ctx.Source -eq 'github'
+    # Do not mistake a partial replacement for an up-to-date install. A future
+    # verified release may legitimately retain one of the reference binaries.
+    $newerSet = ($live -and $allGh -and (Compare-Semver $ev.GitHubInfo.TagName $Spec.verified_tag) -gt 0) -or
+        ($allMatchState -and $stateRec.version_tag -and (Compare-Semver $stateRec.version_tag $Spec.verified_tag) -gt 0)
+    $ev.IncompleteSet = $knownLoader -and !$knownNow -and !$newerSet
+    if ($ev.HasBrokenDxgi) { $ev.Warnings.Add((Pick-Lang $Ctx.Lang 'Проблемный dxgi.dll v1.0.0. Обновите набор образов.' 'Broken dxgi.dll v1.0.0. Update Character Skins.')) }
+    if ($ev.IncompleteSet) {
+        $ev.Warnings.Add($(switch ($Spec.id) {
+            'character_skins' { Pick-Lang $Ctx.Lang 'Новая dxgi.dll, но каталог или ресурсы не соответствуют Field Crew 1.3.0. Обновите весь комплект.' 'New dxgi.dll with mismatched Field Crew catalog or assets. Update the entire pack.' }
+            'mod_economy' { Pick-Lang $Ctx.Lang 'Новая VERSION.dll со старой или изменённой таблицей. Перенесите личные цены в mod_shop_prices.local.toml перед обновлением.' 'New VERSION.dll with a missing, old or edited table. Move custom prices to mod_shop_prices.local.toml before updating.' }
+            default { Pick-Lang $Ctx.Lang 'Обновите оба файла радио одной версии: DirtRadio.exe и WINMM.dll.' 'Use DirtRadio.exe and WINMM.dll from the same release.' }
+        }))
+    } elseif ($ev.UserConfigModified -and !$knownOld) {
+        $ev.Warnings.Add((Pick-Lang $Ctx.Lang 'Штатный TOML отличается от источника. Установка заменит его после создания резервной копии.' 'The default TOML differs from the source. Installation replaces it after backup.'))
+    }
+    if ($missing -and !$ev.IncompleteSet -and !$ev.HasBrokenDxgi) {
+        if ($bundleReady -or ($live -and $ev.GitHubInfo.ZipDownloadUrl)) { $ev.Status = 'ReadyToInstall' }
         return $ev
     }
-
-    $anyGhChecked = $anyGhBinChecked -or $anyGhCfgChecked
-    $allMatchGh = if ($anyGhBinChecked) { $allMatchGhBin } else { $anyGhCfgChecked -and $allMatchGhCfg }
-    $anyBundleChecked = $anyBundleBinChecked -or $anyBundleCfgChecked
-    $allMatchBundle = if ($anyBundleBinChecked) { $allMatchBundleBin } else { $anyBundleCfgChecked -and $allMatchBundleCfg }
-
     $ev.InstalledInGame = $true
-    $ev.WorkshopCacheMatchesGame = ($allWsRequiredPresent -and $allMatchWorkshop)
-
-    if ($ev.HasBrokenDxgi) {
-        $ev.InGameVersionLabel = 'v1.0.0 (BROKEN)'
-    } elseif ($null -ne $stateRec -and $stateRec.version_tag -ne '') {
-        $ev.InGameVersionLabel = $stateRec.version_tag
-    } elseif ($useBundle -and $anyBundleChecked -and $allMatchBundle -and $bMod.Tag -ne '') {
-        $ev.InGameVersionLabel = $bMod.Tag
-    } elseif ($anyGhChecked -and $allMatchGh -and $null -ne $ev.GitHubInfo -and $ev.GitHubInfo.TagName -ne '') {
-        $ev.InGameVersionLabel = $ev.GitHubInfo.TagName
-    } elseif ($ev.WorkshopAcfTimeUpdated -gt 0 -and $allMatchWorkshop) {
-        $ev.InGameVersionLabel = Format-UnixTime $ev.WorkshopAcfTimeUpdated
-    } else {
-        $ev.InGameVersionLabel = Pick-Lang $Ctx.Lang 'Установлен' 'Installed'
-    }
-
-    if ($ev.HasBrokenDxgi) {
-        $ev.Status = 'UpdateAvailable'
-        return $ev
-    }
-
-    # Stale Steam Workshop cache protection (prevent downgrading newer game files!)
-    $gameNewerThanWs = $false
-    if ($useWsFiles -and -not $allMatchWorkshop) {
-        if ($anyGhChecked -and $allMatchGh) {
-            $gameNewerThanWs = $true
-        } elseif ($null -ne $stateRec -and $ev.WorkshopAcfTimeUpdated -gt 0 -and
-                  $stateRec.source_time_updated -gt $ev.WorkshopAcfTimeUpdated -and $allMatchState) {
-            $gameNewerThanWs = $true
-        } elseif ($ev.WorkshopStale -and $ev.WorkshopAcfTimeUpdated -gt 0 -and $newestGameMtime -gt $ev.WorkshopAcfTimeUpdated) {
-            $gameNewerThanWs = $true
-        } elseif ($null -ne $stateRec -and $stateRec.source -eq 'github' -and $allMatchState -and $ev.WorkshopStale) {
-            $gameNewerThanWs = $true
-        }
-    }
-
-    if ($Ctx.Source -eq 'bundle') {
-        if ($useBundle -and $allBundleRequiredPresent) {
-            if ($anyBundleChecked -and $allMatchBundle) {
-                $ev.Status = 'InstalledUpToDate'
-            } elseif ($null -ne $stateRec -and $stateRec.version_tag -ne '' -and $bMod.Tag -ne '' -and
-                      (Compare-Semver $bMod.Tag $stateRec.version_tag) -le 0 -and $allMatchState) {
-                $ev.Status = 'InstalledUpToDate'
-            } else {
-                $ev.Status = 'UpdateAvailable'
-            }
-        } else {
-            $ev.Status = 'InstalledUpToDate'
-        }
-    } elseif ($Ctx.Source -eq 'workshop') {
-        if ($gameNewerThanWs) {
-            $ev.Status = 'InstalledStaleWorkshopCache'
-            $ev.Warnings.Add((Pick-Lang $Ctx.Lang `
-                'В игре стоит более новая версия, чем локальный кэш Steam Workshop. Даунгрейд заблокирован — обновите кэш в Steam или выберите источник GitHub.' `
-                'Game has a newer version than local Steam Workshop cache. Downgrade blocked — refresh Steam cache or switch source to GitHub.'))
-        } elseif ($allWsRequiredPresent -and $allMatchWorkshop) {
-            if ($ev.WorkshopStale) {
-                $ev.Status = 'UpdateAvailable'
-                $ev.Warnings.Add((Pick-Lang $Ctx.Lang `
-                    'В Steam Workshop есть обновление, но локальный кэш Steam ещё не обновился. Обновите кэш в Steam или выберите GitHub.' `
-                    'An update exists on Steam Workshop, but local Steam cache is outdated. Refresh Steam or switch to GitHub.'))
-            } else {
-                $ev.Status = 'InstalledUpToDate'
-            }
-        } elseif ($allWsRequiredPresent) {
-            $anyNonCfgDiff = $false
-            foreach ($fsItem in $ev.FileStatuses) {
-                if ($fsItem.Kind -eq 'Differs') { $anyNonCfgDiff = $true; break }
-            }
-            $ev.Status = if ($anyNonCfgDiff) { 'UpdateAvailable' } else { 'InstalledUpToDate' }
-        } else {
-            $ev.Status = 'InstalledUpToDate'
-        }
-    } else {
-        if ($null -ne $ev.GitHubInfo -and $ev.GitHubInfo.Found) {
-            if ($anyGhChecked -and $allMatchGh) {
-                $ev.Status = 'InstalledUpToDate'
-            } elseif ($null -ne $stateRec -and $stateRec.version_tag -ne '' -and
-                      (Compare-Semver $ev.GitHubInfo.TagName $stateRec.version_tag) -le 0 -and $allMatchState) {
-                $ev.Status = 'InstalledUpToDate'
-            } else {
-                $ev.Status = 'UpdateAvailable'
-            }
-        } elseif ($allWsRequiredPresent -and -not $allMatchWorkshop -and -not $gameNewerThanWs) {
-            $ev.Status = 'UpdateAvailable'
-        } else {
-            $ev.Status = 'InstalledUpToDate'
-        }
-    }
-
+    $ev.InGameVersionLabel = if ($ev.HasBrokenDxgi) { 'v1.0.0 (BROKEN)' }
+        elseif ($ev.IncompleteSet) { Pick-Lang $Ctx.Lang 'Неполный комплект' 'Incomplete set' }
+        elseif ($knownNow) { $Spec.verified_tag }
+        elseif ($knownOld) { $Spec.previous_tag }
+        elseif ($useBundle -and $allBundle -and $bMod.Tag) { $bMod.Tag }
+        elseif ($live -and $allGh -and $hasGhPayload) { $ev.GitHubInfo.TagName }
+        elseif ($allMatchState -and $stateRec.version_tag) { $stateRec.version_tag }
+        else { Pick-Lang $Ctx.Lang 'Установлен' 'Installed' }
+    if ($ev.IncompleteSet -or $ev.HasBrokenDxgi) { $ev.Status = 'UpdateAvailable' }
+    elseif ($useBundle -and $bundleReady) {
+        $ev.Status = if ($allBundle -and !$mismatchBundle) { 'InstalledUpToDate' } else { 'UpdateAvailable' }
+    } elseif ($live) {
+        # Never prefer a matching DLL to a conflicting table or a missing asset.
+        $sameReceipt = $allMatchState -and $stateRec.version_tag -and (Compare-Semver $ev.GitHubInfo.TagName $stateRec.version_tag) -le 0
+        $ev.Status = if (!$mismatchGh -and (($allGh -and $hasGhPayload) -or $sameReceipt)) { 'InstalledUpToDate' } else { 'UpdateAvailable' }
+    } elseif ($Ctx.Source -eq 'github' -and $knownOld) { $ev.Status = 'UpdateAvailable' }
+    else { $ev.Status = 'InstalledLocal' }
     return $ev
 }
 
@@ -3035,14 +2855,13 @@ function Format-ModStatusText {
     param([string]$Status, [string]$Lang)
     switch ($Status) {
         'InstalledUpToDate'           { return Pick-Lang $Lang 'Установлен (актуален)'     'Installed (up to date)' }
-        'InstalledStaleWorkshopCache' { return Pick-Lang $Lang 'Установлен (кэш WS стар)'  'Installed (WS cache stale)' }
         'UpdateAvailable'             { return Pick-Lang $Lang 'Доступно обновление'       'Update available' }
         'ReadyToInstall'              { return Pick-Lang $Lang 'Готов к установке'         'Ready to install' }
-        'ManagedBySteam'              { return Pick-Lang $Lang 'Подключён Steam Workshop'  'Managed by Steam Workshop' }
+        'ManagedBySteam'              { return Pick-Lang $Lang 'Старая копия Workshop' 'Legacy Workshop copy' }
         'InstalledLocal'              { return Pick-Lang $Lang 'Установлен локально'       'Installed locally' }
         'NotSubscribed'               { return Pick-Lang $Lang 'Не установлен'             'Not installed' }
         'ConflictForeign'             { return Pick-Lang $Lang 'КОНФЛИКТ: чужой файл!'     'CONFLICT: foreign file!' }
-        'DiscoveredNewMod'            { return Pick-Lang $Lang 'Новый мод автора (WS)'     'New author mod (WS)' }
+        'DiscoveredNewMod'            { return Pick-Lang $Lang 'Новинка в каталоге' 'New catalog item' }
         'SelfUpToDate'                { return Pick-Lang $Lang 'Актуален'                  'Up to date' }
         'SelfUpdateAvailable'         { return Pick-Lang $Lang 'Доступна новая версия!'    'New version available!' }
         default                       { return $Status }
@@ -3050,12 +2869,11 @@ function Format-ModStatusText {
 }
 
 function Invoke-RefreshAll {
-    param($Ctx, [switch]$Quiet)
+    param($Ctx, [switch]$Quiet, [switch]$LocalOnly)
     Update-ValidatedPaths $Ctx.Paths
     $Ctx.Catalog = Load-EmbeddedCatalog
     $Ctx.State   = Load-InstalledState $Ctx.Paths.StateDir
     $Ctx.Acf     = @{ Valid = $false; AppId = 0; Installed = @{}; Details = @{} }
-    $Ctx.SteamDetails   = @{}
     $Ctx.GitHubReleases = @{}
     $Ctx.BundleInfo     = Find-LocalBundleInfo -ScriptPath (Get-PropString $Ctx 'ScriptPath' '') -BundleDirOverride (Get-PropString $Ctx 'BundleDirOverride' '')
 
@@ -3065,9 +2883,9 @@ function Invoke-RefreshAll {
         } catch {}
     }
 
-    if (-not $Ctx.Offline -and $Ctx.Source -ne 'bundle') {
+    if (-not $LocalOnly -and -not $Ctx.Offline -and $Ctx.Source -ne 'bundle') {
         if (-not $Quiet) {
-            Write-ColorLine (Pick-Lang $Ctx.Lang '  [..] Проверка каталога, GitHub Releases и Steam Workshop (только моды druidqwerty)...' '  [..] Checking catalog, GitHub Releases, and Steam Workshop (druidqwerty mods only)...') 'DarkGray'
+            Write-ColorLine (Pick-Lang $Ctx.Lang '  [..] Проверка каталога и GitHub Releases (только моды druidqwerty)...' '  [..] Checking the catalog and GitHub Releases (druidqwerty mods only)...') 'DarkGray'
         }
         # 1. Optional remote catalog.json merge
         if ($Ctx.Catalog.CatalogUrl -ne '') {
@@ -3077,51 +2895,7 @@ function Invoke-RefreshAll {
             }
         }
 
-        # 2. Live author Steam Workshop discovery (strictly creator == 76561198068633311 & app == 5275590)
-        $candIds = New-Object System.Collections.Generic.List[string]
-        foreach ($m in $Ctx.Catalog.Mods) {
-            if (Test-SpecHasWorkshopId $m) { $candIds.Add($m.workshop_id) }
-        }
-        $scraped = Fetch-AuthorWorkshopIds -AuthorSteamId64 $script:AuthorSteamId64 -AppId $script:DirtTownAppId
-        if ($scraped.Ok) {
-            foreach ($sid in $scraped.Ids) { $candIds.Add($sid) }
-        }
-        $verified = Fetch-VerifiedSteamDetails -WorkshopIds ([string[]]$candIds.ToArray()) -RequiredCreator $script:AuthorSteamId64 -RequiredAppId $script:DirtTownAppId
-        if ($verified.Ok) {
-            $Ctx.SteamDetails = $verified.Map
-            foreach ($wid in $Ctx.SteamDetails.Keys) {
-                if ($null -eq (Find-CatalogModByWorkshopId $Ctx.Catalog $wid)) {
-                    $pf = $Ctx.SteamDetails[$wid]
-                    $title = if ($pf.Title -ne '') { $pf.Title } else { "Workshop Mod $wid" }
-                    $Ctx.Catalog.Mods.Add(@{
-                        id                    = "workshop_$wid"
-                        name_en               = $title
-                        name_ru               = $title
-                        description_en        = 'Newly discovered Dirt Town mod by druidqwerty on Steam Workshop.'
-                        description_ru        = 'Новый мод автора druidqwerty, обнаруженный в Steam Workshop для Dirt Town.'
-                        workshop_id           = $wid
-                        workshop_guide_only   = $false
-                        github_repo           = ''
-                        install_type          = 'discovered_remote'
-                        files                 = @()
-                        directories           = @()
-                        text_config_files     = @()
-                        protected_files       = @()
-                        requires_branch       = ''
-                        requires_pair_update  = $false
-                        allow_prerelease      = $false
-                        check_dotnet8_desktop = $false
-                        check_webview2        = $false
-                        native_mod_folder     = ''
-                        binary_markers        = @{}
-                        notes_en              = 'Open on Steam Workshop to inspect and subscribe.'
-                        notes_ru              = 'Откройте страницу в Steam Workshop для просмотра и подписки.'
-                    })
-                }
-            }
-        }
-
-        # 3. GitHub Releases check
+        # 2. Only embedded GitHub repositories are installation sources.
         foreach ($m in $Ctx.Catalog.Mods) {
             if ([string]::IsNullOrEmpty($m.github_repo)) { continue }
             $ghRes = Fetch-GitHubLatestRelease -RepoSlug $m.github_repo -AllowPrerelease $m.allow_prerelease -FetchSums $true
@@ -3208,7 +2982,7 @@ function Invoke-InstallOrUpdateMod {
 
     if ($spec.install_type -eq 'self_tool' -or $spec.install_type -eq 'discovered_remote') {
         $res.Success = $true; $res.Skipped = $true
-        $res.Message = Pick-Lang $Ctx.Lang 'Этот элемент информационный — откройте страницу на GitHub / Steam.' 'This item is informational — open its GitHub / Steam page.'
+        $res.Message = Pick-Lang $Ctx.Lang 'Эта запись справочная. Откройте страницу проекта на GitHub.' 'This entry is informational. Open the project on GitHub.'
         return $res
     }
 
@@ -3232,6 +3006,9 @@ function Invoke-InstallOrUpdateMod {
             return $res
         }
     }
+
+    $targetError = Get-StrictTargetError $Ctx $spec
+    if ($targetError) { $res.BranchBlocked = $true; $res.Message = $targetError; return $res }
 
     # staging5 Branch Guard for DLL mods!
     if ($spec.requires_branch -eq 'staging5' -and -not $Ctx.Paths.BranchInfo.IsStaging5) {
@@ -3272,79 +3049,23 @@ function Invoke-InstallOrUpdateMod {
 
     $preEval = Invoke-EvaluateSingleMod $Ctx $spec
 
-    # G 350 d duplicate protection (for BOTH workshop AND github sources!)
-    if ($spec.install_type -eq 'native_workshop_mod' -and $preEval.Status -eq 'ManagedBySteam') {
-        if ($Ctx.Source -eq 'workshop') {
-            $res.Success = $true; $res.Skipped = $true
-            $res.Message = Pick-Lang $Ctx.Lang `
-                "Мод $($spec.name_ru) уже подключён автоматически через Steam Workshop — копирование не требуется." `
-                "$($spec.name_en) is already managed automatically by Steam Workshop — no local copy needed."
-            return $res
-        }
-        # GitHub source while already subscribed in Steam Workshop!
-        if (-not $Ctx.ForceLocalNative) {
-            if ($Interactive) {
-                Write-ColorLine '' 'Yellow'
-                Write-ColorLine (Pick-Lang $Ctx.Lang `
-                    "  [!] ВНИМАНИЕ: $($spec.name_ru) (ID $($spec.workshop_id)) уже подключён в Steam Workshop!" `
-                    "  [!] WARNING: $($spec.name_en) (ID $($spec.workshop_id)) is already subscribed in Steam Workshop!") 'Yellow'
-                Write-ColorLine (Pick-Lang $Ctx.Lang `
-                    "      Установка локальной копии в mods\$($spec.native_mod_folder) создаст дубликат! Рекомендуется отменить." `
-                    "      Installing a local copy into mods\$($spec.native_mod_folder) will create a duplicate! Cancellation recommended.") 'Yellow'
-                if (-not (Read-MenuConfirmYes (Pick-Lang $Ctx.Lang '  Всё равно установить локальную копию? [y/N]' '  Install local copy anyway? [y/N]'))) {
-                    $res.DuplicateBlocked = $true
-                    $res.Message = Pick-Lang $Ctx.Lang 'Отменено: защита от дубля mods\dq_g350d_45 при активной подписке Steam Workshop.' 'Cancelled: duplicate mods\dq_g350d_45 prevented while Steam Workshop subscription is active.'
-                    return $res
-                }
-            } else {
-                $res.DuplicateBlocked = $true
-                $res.Message = Pick-Lang $Ctx.Lang `
-                    "ОСТАНОВЛЕНО: $($spec.name_ru) (ID $($spec.workshop_id)) уже есть в Steam Workshop! Локальная установка в mods\$($spec.native_mod_folder) заблокирована (передайте --force-local-native только если уверены)." `
-                    "BLOCKED: $($spec.name_en) (ID $($spec.workshop_id)) is already in Steam Workshop! Local install into mods\$($spec.native_mod_folder) blocked (pass --force-local-native only if intended)."
-                return $res
-            }
-        }
+    # Never create a duplicate from an explicit or cached legacy source.
+    if ($Ctx.Source -notin @('github','bundle')) {
+        $res.Message = Get-RetiredSourceMessage $Ctx.Lang
+        return $res
     }
-
-    # Guide-only Steam Workshop guard (DLL/EXE mods contain only README.txt in Workshop)
+    if ($spec.install_type -eq 'native_workshop_mod' -and $preEval.Status -eq 'ManagedBySteam' -and !$Ctx.ForceLocalNative) {
+        $res.DuplicateBlocked = $true
+        $res.Message = (Pick-Lang $Ctx.Lang 'ОСТАНОВЛЕНО: ' 'BLOCKED: ') + ($preEval.Warnings -join ' ')
+        return $res
+    }
     $effectiveSource = $Ctx.Source
-    if ($effectiveSource -eq 'workshop' -and $spec.workshop_guide_only) {
-        $guideMsgRu = "В Steam Workshop ($($spec.workshop_id)) по правилам Dirt Town размещён только текстовый гайд (без .dll/.exe). Установите этот мод с GitHub Releases (--source github)."
-        $guideMsgEn = "Steam Workshop ($($spec.workshop_id)) contains a text-only guide per Dirt Town rules (no .dll/.exe). Install this mod from GitHub Releases (--source github)."
-        if (-not $Interactive) {
-            $res.Message = Pick-Lang $Ctx.Lang $guideMsgRu $guideMsgEn
-            return $res
-        }
-        Write-ColorLine '' 'Yellow'
-        Write-ColorLine ("  [!] " + (Pick-Lang $Ctx.Lang $guideMsgRu $guideMsgEn)) 'Yellow'
-        $ansGuide = Read-MenuLine (Pick-Lang $Ctx.Lang '  Установить этот мод сейчас напрямую с GitHub Releases? [Y/n]' '  Install this mod directly from GitHub Releases now? [Y/n]')
-        $trimGuide = if ($null -eq $ansGuide) { '' } else { $ansGuide.Trim() }
-        if ($null -eq $ansGuide -or ($trimGuide -ne '' -and -not ($trimGuide -match '^(y|yes|д|да)$'))) {
-            $res.Success = $true
-            $res.Skipped = $true
-            $res.Message = Pick-Lang $Ctx.Lang 'Отменено: установка из guide-only Steam Workshop не выполнялась.' 'Cancelled: guide-only Steam Workshop install skipped.'
-            return $res
-        }
-        $effectiveSource = 'github'
-    }
 
-    # Stale Workshop cache downgrade block
-    if ($effectiveSource -eq 'workshop' -and $preEval.Status -eq 'InstalledStaleWorkshopCache') {
-        $res.Success = $true; $res.Skipped = $true
-        $res.Message = Pick-Lang $Ctx.Lang `
-            "Пропущено: в игре уже установлена более свежая версия $($spec.name_ru), чем локальный кэш Steam Workshop. Даунгрейд заблокирован." `
-            "Skipped: game already has a newer version of $($spec.name_en) than local Steam Workshop cache. Downgrade blocked."
+    if ($spec.install_type -eq 'native_workshop_mod' -and $preEval.HasForeignConflict) {
+        $res.ForeignBlocked = $true
+        $res.Message = (Pick-Lang $Ctx.Lang 'ОСТАНОВЛЕНО: ' 'BLOCKED: ') + ($preEval.Warnings -join ' ')
         return $res
     }
-
-    if ($effectiveSource -eq 'workshop' -and $preEval.Status -eq 'UpdateAvailable' -and $preEval.WorkshopStale -and $preEval.WorkshopCacheMatchesGame) {
-        $res.Success = $true; $res.Skipped = $true
-        $res.Message = Pick-Lang $Ctx.Lang `
-            "Обновление $($spec.name_ru) ещё не скачано клиентом Steam (кэш Workshop устарел). Обновите кэш в Steam или выберите GitHub." `
-            "Update for $($spec.name_en) has not been downloaded by Steam yet (stale Workshop cache). Refresh Steam or switch to GitHub."
-        return $res
-    }
-
     # Foreign DLL guard
     if ($preEval.HasForeignConflict -and -not $Ctx.AllowForeign) {
         if ($Interactive) {
@@ -3441,21 +3162,6 @@ function Invoke-InstallOrUpdateMod {
             $versionTag = if ($bMod.Tag -ne '') { $bMod.Tag } elseif ($bInfo.PackVersion -ne '') { $bInfo.PackVersion } else { 'bundle' }
             $sourceLabel = 'bundle'
             $sourceTimeUpdated = Get-CurrentUnixTime
-        } elseif ($effectiveSource -eq 'workshop') {
-            if (-not (Test-SpecHasWorkshopId $spec)) {
-                $res.Message = Pick-Lang $Ctx.Lang 'У мода нет Steam Workshop ID — выберите источник GitHub Releases.' 'Mod has no Steam Workshop ID — switch source to GitHub Releases.'
-                return $res
-            }
-            $sourceRoot = [System.IO.Path]::Combine($Ctx.Paths.WorkshopDir, $spec.workshop_id)
-            if (-not [System.IO.Directory]::Exists($sourceRoot)) {
-                $res.Message = Pick-Lang $Ctx.Lang `
-                    "Мод не скачан в Steam Workshop ($($spec.workshop_id)). Подпишитесь в Steam или выберите GitHub." `
-                    "Mod is not downloaded in Steam Workshop ($($spec.workshop_id)). Subscribe on Steam or switch to GitHub."
-                return $res
-            }
-            $expectedSums = Read-DirSha256Sums $sourceRoot
-            $sourceTimeUpdated = $preEval.WorkshopAcfTimeUpdated
-            $versionTag = if ($sourceTimeUpdated -gt 0) { "ws-$sourceTimeUpdated" } else { 'workshop' }
         } else {
             if ($Ctx.Offline) {
                 $res.Message = Pick-Lang $Ctx.Lang 'Невозможно скачать с GitHub в режиме --offline.' 'Cannot download from GitHub in --offline mode.'
@@ -3500,7 +3206,7 @@ function Invoke-InstallOrUpdateMod {
                 $gh.Sha256Sums = $parsedSums
             }
 
-            if (($spec.install_type -ne 'native_workshop_mod' -or $gh.Sha256SumsUrl -ne '') -and (Get-ExpectedHash $expectedSums $gh.ZipAssetName) -eq '') {
+            if (!$gh.ZipAssetName -or (Get-ExpectedHash $expectedSums $gh.ZipAssetName) -eq '') {
                 throw "Missing required SHA-256 for $($gh.ZipAssetName) (fail-closed)"
             }
             $tempRoot = [System.IO.Path]::Combine($Ctx.Paths.StateDir, 'tmp', "$($spec.id)_$((Get-Date).ToString('yyyyMMdd-HHmmss'))_$PID")
@@ -3613,10 +3319,18 @@ function Invoke-InstallOrUpdateMod {
         }
 
         $retired = $null
-        if ($spec.id -eq 'g350d_pack' -and $versionTag -match '^v?1\.3\.2$' -and
+        if ($spec.id -eq 'g350d_pack' -and $versionTag -match '^v?1\.(?:3\.2|4\.0)$' -and
             (($effectiveSource -eq 'bundle' -and $bMod.Tag -eq $versionTag) -or
              ($effectiveSource -eq 'github' -and $gh.ZipAssetName -ne '' -and $expZipHash -ne ''))) {
             $retired = Get-RetiredG350Asset $Ctx $sourceHashes
+        }
+        if ($spec.id -eq 'g350d_pack' -and $versionTag -eq 'v1.4.0' -and
+            $sourceHashes['mods/dq_g350d_45/mod.toml'] -eq (Get-PropString $spec.verified_files 'dq_g350d_45/mod.toml' '')) {
+            $inventory = @(foreach ($key in $sourceHashes.Keys) { "$key=$($sourceHashes[$key])" })
+            if ((Get-InventoryDigest $inventory) -ne $script:G350Stock[11]) { throw 'G 350 d 1.4.0: expected 53 original files.' }
+        }
+        if ($spec.id -eq 'character_skins' -and $versionTag -eq $spec.verified_tag -and $sourceHashes['dxgi.dll'] -eq (Get-PropString $spec.verified_files 'dxgi.dll' '')) {
+            if (!(Test-FieldCrew $sourceHashes)) { throw (Pick-Lang $Ctx.Lang 'Неполная или изменённая поставка Field Crew 1.3.0.' 'Incomplete or changed Field Crew 1.3.0 payload.') }
         }
         if ($Ctx.DryRun) {
             $res.Success = $true
@@ -3627,6 +3341,13 @@ function Invoke-InstallOrUpdateMod {
             return $res
         }
 
+        # Steam may have switched branches during a download.
+        if (Get-PropBool $Ctx 'StrictTarget' $false) {
+            Update-ValidatedPaths $Ctx.Paths
+            $targetError = Get-StrictTargetError $Ctx $spec
+            if ($targetError) { $res.BranchBlocked = $true; $res.Message = $targetError; return $res }
+        }
+        Assert-GameClosedForWrite $Ctx
         # Step 1: Create backup BEFORE any writes
         $actionName = if ($preEval.InstalledInGame) { 'update' } else { 'install' }
         $backupDir = New-BackupDirectory -StateDir $Ctx.Paths.StateDir -Action $actionName -ModId $spec.id
@@ -3687,6 +3408,7 @@ function Invoke-InstallOrUpdateMod {
         foreach ($d in $createdGameDirSet)    { $manifest.created_game_dirs.Add($d) }
         foreach ($d in $createdProfileDirSet) { $manifest.created_profile_dirs.Add($d) }
 
+        Assert-GameClosedForWrite $Ctx
         Save-BackupManifest -BackupDir $backupDir -Manifest $manifest
         $res.BackupDir = $backupDir
 
@@ -3697,6 +3419,7 @@ function Invoke-InstallOrUpdateMod {
             version_tag         = $versionTag
             source_time_updated = $sourceTimeUpdated
             installed_at        = Get-CurrentUnixTime
+            install_root        = if ($spec.install_type -eq 'native_workshop_mod') { $Ctx.Paths.ProfileDir } else { $Ctx.Paths.GameDir }
             files               = @{}
         }
 
@@ -3779,6 +3502,11 @@ function Invoke-UninstallMod {
     Update-ValidatedPaths $Ctx.Paths
     $ev = Invoke-EvaluateSingleMod $Ctx $spec
 
+    if ($spec.install_type -eq 'native_workshop_mod' -and ($ev.HasForeignConflict -or $ev.Status -eq 'ManagedBySteam')) {
+        $res.ForeignBlocked = $true
+        $res.Message = (Pick-Lang $Ctx.Lang 'ОСТАНОВЛЕНО: ' 'BLOCKED: ') + ($ev.Warnings -join ' ')
+        return $res
+    }
     if ($ev.HasForeignConflict -and -not $Ctx.AllowForeign) {
         if ($Interactive) {
             Write-ColorLine (Pick-Lang $Ctx.Lang '  [!] ВНИМАНИЕ: Обнаружен чужой/неизвестный файл!' '  [!] WARNING: Foreign/unrecognized file detected!') 'Red'
@@ -3823,6 +3551,8 @@ function Invoke-UninstallMod {
         $relDir = "mods/$($spec.native_mod_folder)"
         $files = @(Collect-RelativeFilesUnderDir -RootDir $Ctx.Paths.ProfileDir -RelSubDir $relDir)
         foreach ($f in $files) {
+            if ($spec.id -eq 'g350d_pack' -and $script:G350Stock.ContainsKey($ev.LocalRevision) -and
+                ($f.Substring($relDir.Length+1) -notin $script:G350PublishedFiles)) { continue }
             if ($null -ne $tracked -and -not $tracked.ContainsKey($f)) { continue }
             $toRemove.Add(@{ TargetRoot = 'profile'; RelPath = $f; AbsPath = (Join-RelPath $Ctx.Paths.ProfileDir $f) })
         }
@@ -3888,6 +3618,7 @@ function Invoke-UninstallMod {
     foreach ($item in $toRemove) {
         Backup-SingleFile -SrcFile $item.AbsPath -TargetRoot $item.TargetRoot -RelPath $item.RelPath -BackupDir $backupDir -Manifest $manifest
     }
+    Assert-GameClosedForWrite $Ctx
     Save-BackupManifest -BackupDir $backupDir -Manifest $manifest
     $res.BackupDir = $backupDir
 
@@ -4047,6 +3778,7 @@ function Invoke-RollbackBackup {
         return $res
     }
 
+    Assert-GameClosedForWrite $Ctx
     # Phase 2: Byte-exact restore + post-restore SHA-256 verification
     foreach ($rec in $filesToRestore) {
         $baseRoot = if ($rec.target_root -eq 'profile') { $profileRoot } else { $gameRoot }
@@ -4103,6 +3835,76 @@ function Invoke-RollbackBackup {
     return $res
 }
 
+# Compare only the files the installer recorded. The local record is not a
+# signature or a remote manifest, and it never gets to choose the search root.
+function Invoke-VerifyInstalledFiles {
+    param($Paths, [string]$Lang)
+    $source = [IO.Path]::Combine($Paths.StateDir, 'installed_state.json')
+    if ([IO.File]::Exists($source)) {
+        try {
+            $raw = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($source, $script:Utf8NoBom)) -ErrorAction Stop
+            if ($null -eq $raw -or $null -eq (Get-Prop $raw 'mods' $null)) { throw 'Missing mods' }
+        } catch {
+            Write-ColorLine (Pick-Lang $Lang 'Не удалось прочитать журнал установленных модов.' 'Cannot read the installed mod records.') 'Red'
+            return 1
+        }
+    }
+    $state = Load-InstalledState $Paths.StateDir
+    if ($state.mods.Count -eq 0) {
+        Write-ColorLine (Pick-Lang $Lang 'Нет записей установки для сверки. Моды, скопированные вручную или установленные Steam, не проверяются.' 'No installation records to compare. Manual and Steam installations are not checked.') 'Yellow'
+        return 3
+    }
+    Write-ColorLine (Pick-Lang $Lang 'SHA-256: только файлы из журнала установки. Без сети и исправлений.' 'SHA-256: recorded files only. Offline, no repairs.') 'Cyan'
+    $catalog = Load-EmbeddedCatalog
+    $total = 0; $ok = 0; $issues = 0
+    foreach ($id in @($state.mods.Keys | Sort-Object)) {
+        $spec = Find-CatalogModById $catalog $id
+        $rec = $state.mods[$id]
+        if ($null -eq $spec -or $spec.install_type -in @('self_tool','discovered_remote') -or $rec.mod_id -ne $id -or !$rec.files.Count) {
+            Write-ColorLine (Pick-Lang $Lang '[!] Неизвестная или пустая запись установки.' '[!] Unknown or empty installation record.') 'Yellow'
+            $issues++; continue
+        }
+        $native = $spec.install_type -eq 'native_workshop_mod'
+        $base = if ($native) { $Paths.ProfileDir } else { $Paths.GameDir }
+        if ([string]::IsNullOrWhiteSpace($base) -or ![IO.Directory]::Exists($base) -or
+            ($rec.install_root -and [IO.Path]::GetFullPath($rec.install_root).TrimEnd('\') -ne [IO.Path]::GetFullPath($base).TrimEnd('\'))) {
+            Write-ColorLine ("[$id] " + (Pick-Lang $Lang 'Нужна исходная папка установки.' 'Original installation folder required.')) 'Yellow'
+            $issues++; continue
+        }
+        $expected = if ($native) { "mods/$($spec.native_mod_folder)/mod.toml" } else { @($spec.files) + @($spec.text_config_files) }
+        foreach ($key in @($expected | Sort-Object -Unique)) {
+            if (!$rec.files.ContainsKey($key)) {
+                Write-ColorLine ("[$id] " + (Pick-Lang $Lang 'Неполный журнал: ' 'Incomplete record: ') + $key) 'Yellow'
+                $issues++
+            }
+        }
+        $matchesCount = 0
+        foreach ($rel in @($rec.files.Keys | Sort-Object)) {
+            $total++
+            try {
+                $allowed = $rel -in $spec.files
+                if ($native) { $allowed = $rel.StartsWith("mods/$($spec.native_mod_folder)/", [StringComparison]::OrdinalIgnoreCase) }
+                foreach ($dir in $spec.directories) {
+                    if ($rel.StartsWith("$dir/", [StringComparison]::OrdinalIgnoreCase)) { $allowed = $true }
+                }
+                $digest = $rec.files[$rel].sha256
+                if (!$allowed -or (Test-SpecIsProtectedFile $spec $rel) -or $digest -notmatch '^[a-f0-9]{64}$') { throw 'Invalid record' }
+                Assert-ModPath $base $rel
+                $file = Join-RelPath $base $rel
+                if (![IO.File]::Exists($file)) { $reason = Pick-Lang $Lang 'Отсутствует' 'Missing' }
+                elseif ((Get-FileSha256 $file) -ne $digest) { $reason = Pick-Lang $Lang 'Изменён' 'Changed' }
+                else { $matchesCount++; $ok++; continue }
+            } catch { $reason = Pick-Lang $Lang 'Не удалось проверить' 'Could not verify' }
+            $issues++
+            if ($issues -le 25) { Write-ColorLine ("  $reason" + ': ' + ($rel -replace '[\x00-\x1f]', '?')) 'Yellow' }
+        }
+        Write-ColorLine ("[$id] SHA-256: $matchesCount / $($rec.files.Count)") 'Gray'
+    }
+    Write-ColorLine (Pick-Lang $Lang "Совпали: $ok / $total. Замечаний: $issues." "Matched: $ok / $total. Issues: $issues.") 'Cyan'
+    if ($issues -gt 0 -or $total -eq 0) { return 1 }
+    return 0
+}
+
 function Invoke-Diagnose {
     param($Ctx)
     Update-ValidatedPaths $Ctx.Paths
@@ -4129,7 +3931,10 @@ function Invoke-Diagnose {
     # 2. Branch staging5 check
     $br = $Ctx.Paths.BranchInfo
     if ($br.Found) {
-        if ($br.IsStaging5) {
+        if ($br.IsStaging5 -and !(Test-ConfirmedBranch $br)) {
+            Write-ColorLine (Pick-Lang $lang '  [WARN] Ветка staging5 не подтверждена для этой папки. Проверьте путь установки в Steam.' '  [WARN] Cannot confirm staging5 for this folder. Check the Steam installation path.') 'Yellow'
+            $issues.Add('unconfirmed_target')
+        } elseif ($br.IsStaging5) {
             Write-ColorLine ("  [OK]   " + (Pick-Lang $lang 'Ветка Steam: ' 'Steam branch: ') + "staging5 [OK] (build $($br.BuildId))") 'Green'
         } elseif ($br.PendingSwitch -and $br.UserBetaKey.Equals('staging5', [System.StringComparison]::OrdinalIgnoreCase)) {
             Write-ColorLine ("  [WARN] " + (Pick-Lang $lang 'Ветка Steam: ' 'Steam branch: ') + "$($br.EffectiveBranch) (build $($br.BuildId)) — " + (Pick-Lang $lang 'Steam выбрал staging5, но загрузка ещё не завершена!' 'Steam selected staging5, but download is not finished yet!')) 'Red'
@@ -4183,7 +3988,7 @@ function Invoke-Diagnose {
         $stateRec = if ($Ctx.State.mods.ContainsKey($ds.ModId)) { $Ctx.State.mods[$ds.ModId] } else { $null }
         $diagBInfo = Get-Prop $Ctx 'BundleInfo' $null
         $diagBHash = if ($null -ne $diagBInfo -and $diagBInfo.Valid -and -not $diagBInfo.HashConflict -and $diagBInfo.Mods.ContainsKey($ds.ModId)) { Get-ExpectedHash $diagBInfo.Mods[$ds.ModId].Sha256Sums $ds.File } else { '' }
-        $isKnown = Test-IsKnownModFile -Spec $spec -RelPath $ds.File -GameFilePath $abs -GameHash $hash -GameNormHash '' -WsHash '' -WsNormHash '' -GhHash '' -StateRec $stateRec -IsTextConfig $false -BundleHash $diagBHash
+        $isKnown = Test-IsKnownModFile -Spec $spec -RelPath $ds.File -GameFilePath $abs -GameHash $hash -GameNormHash '' -GhHash '' -StateRec $stateRec -IsTextConfig $false -BundleHash $diagBHash
 
         if ($ds.File -eq 'dxgi.dll' -and (Test-IsBrokenDxgiHash $hash)) {
             Write-ColorLine ("    - $($ds.File.PadRight(22)) : [ERR] " + (Pick-Lang $lang "УСТАРЕВШИЙ/ПРОБЛЕМНЫЙ v1.0.0 ($shortH...) — может ломать запуск! Обновите до v1.0.1+ с GitHub." "OUTDATED/BROKEN v1.0.0 ($shortH...) — may break launch! Update to v1.0.1+ from GitHub.")) 'Red'
@@ -4211,12 +4016,28 @@ function Invoke-Diagnose {
         }
     }
 
+    # A current loader with an older price table or wardrobe is not up to date.
+    foreach ($key in @('mod_economy','character_skins','dirt_radio')) {
+        $check = @($Ctx.Evals | Where-Object { $_.Spec.id -eq $key })
+        if (!$check.Count) { $check = @(Invoke-EvaluateSingleMod $Ctx (Find-CatalogModById $Ctx.Catalog $key)) }
+        if ($check[0].IncompleteSet) {
+            $issues.Add("mixed_$key")
+            if (!$brokenMods.Contains($key)) { $brokenMods.Add($key) }
+            foreach ($warning in $check[0].Warnings) { Write-ColorLine ('  [WARN] ' + $warning) 'Yellow' }
+        }
+    }
+
     # 5. G 350 d duplicate check
     $g350Spec = Find-CatalogModById $Ctx.Catalog 'g350d_pack'
     if ($null -ne $g350Spec) {
         $g350Eval = Invoke-EvaluateSingleMod $Ctx $g350Spec
+        if ($g350Eval.Status -eq 'ManagedBySteam' -or $g350Eval.HasForeignConflict -or $g350Eval.WorkshopInAcf) {
+            foreach ($legacyPath in $g350Eval.LegacyPaths) { Write-ColorLine ("  [!] Workshop: $legacyPath") 'Yellow' }
+            if ($g350Eval.HasForeignConflict) { $issues.Add('custom_g350d') }
+            foreach ($warning in $g350Eval.Warnings) { Write-ColorLine ('  [!] ' + $warning) 'Yellow' }
+        }
         if ($g350Eval.LocalDuplicateWarning) {
-            Write-ColorLine ("  [WARN] " + (Pick-Lang $lang 'Обнаружен дубль G 350 d: активен в Steam Workshop (3862313240) И есть локальная папка mods\dq_g350d_45.' 'Duplicate G 350 d detected: active in Steam Workshop (3862313240) AND local mods\dq_g350d_45 exists.')) 'Yellow'
+            Write-ColorLine ("  [WARN] " + (Pick-Lang $lang 'Обнаружен дубль G 350 d: есть файлы Workshop 3862313240 и локальная папка mods\dq_g350d_45.' 'Duplicate G 350 d detected: Workshop files (3862313240) AND local mods\dq_g350d_45 exists.')) 'Yellow'
             $issues.Add('duplicate_g350d')
         } else {
             Write-ColorLine ("  [OK]   " + (Pick-Lang $lang 'Дубликат mods\dq_g350d_45: не обнаружен.' 'Duplicate mods\dq_g350d_45: none detected.')) 'Green'
@@ -4286,7 +4107,7 @@ function Invoke-RepairClean {
         $stateRec = if ($Ctx.State.mods.ContainsKey($t.ModId)) { $Ctx.State.mods[$t.ModId] } else { $null }
         $cleanBInfo = Get-Prop $Ctx 'BundleInfo' $null
         $cleanBHash = if ($null -ne $cleanBInfo -and $cleanBInfo.Valid -and -not $cleanBInfo.HashConflict -and $cleanBInfo.Mods.ContainsKey($t.ModId)) { Get-ExpectedHash $cleanBInfo.Mods[$t.ModId].Sha256Sums $t.File } else { '' }
-        $isKnown = Test-IsKnownModFile -Spec $spec -RelPath $t.File -GameFilePath $abs -GameHash $hash -GameNormHash '' -WsHash '' -WsNormHash '' -GhHash '' -StateRec $stateRec -IsTextConfig $false -BundleHash $cleanBHash
+        $isKnown = Test-IsKnownModFile -Spec $spec -RelPath $t.File -GameFilePath $abs -GameHash $hash -GameNormHash '' -GhHash '' -StateRec $stateRec -IsTextConfig $false -BundleHash $cleanBHash
 
         if (-not $isKnown -and -not $Ctx.AllowForeign) {
             if ($Interactive) {
@@ -4343,6 +4164,7 @@ function Invoke-RepairClean {
     foreach ($item in $toRemove) {
         Backup-SingleFile -SrcFile $item.AbsPath -TargetRoot 'game' -RelPath $item.RelPath -BackupDir $backupDir -Manifest $manifest
     }
+    Assert-GameClosedForWrite $Ctx
     Save-BackupManifest -BackupDir $backupDir -Manifest $manifest
     $res.BackupDir = $backupDir
 
@@ -4387,7 +4209,7 @@ function Show-StatusDashboard {
 
     Write-ColorLine '==============================================================================' 'Cyan'
     Write-ColorLine ("  Dirt Town Mod Installer v$($script:AppVersion) ($($script:AuthorName)) | AppID $($script:DirtTownAppIdStr)") 'Cyan'
-    Write-ColorLine (Pick-Lang $lang '  Строго только моды druidqwerty | Прямой читаемый .bat без .exe' '  Strictly druidqwerty mods only | Plain-text .bat with zero .exe binaries') 'DarkCyan'
+    Write-ColorLine (Pick-Lang $lang '  КОНСОЛЬ   /   Проверка SHA-256   /   Резервные копии   /   Откат' '  CONSOLE   /   SHA-256 verification   /   Backups   /   Rollback') 'DarkCyan'
     Write-ColorLine '==============================================================================' 'Cyan'
 
     $gameStr = if ($Ctx.Paths.GameDirValid) { $Ctx.Paths.GameDir } else { Pick-Lang $lang '<НЕ НАЙДЕНА>' '<NOT FOUND>' }
@@ -4397,16 +4219,14 @@ function Show-StatusDashboard {
         $dashBInfo = Get-Prop $Ctx 'BundleInfo' $null
         $pv = if ($null -ne $dashBInfo -and $dashBInfo.PackVersion -ne '') { $dashBInfo.PackVersion } else { 'local' }
         Pick-Lang $lang "Локальный архив (Pack $pv, оффлайн)" "Local Bundle Archive (Pack $pv, offline)"
-    } elseif ($Ctx.Source -eq 'github') {
-        'GitHub Releases'
-    } else {
-        Pick-Lang $lang 'Локальный Steam Workshop' 'Local Steam Workshop'
-    }
+    } else { 'GitHub Releases' }
     $bakStr  = if ($Ctx.BackupSaves) { Pick-Lang $lang 'ВКЛ' 'ON' } else { Pick-Lang $lang 'ВЫКЛ' 'OFF' }
 
     $gameColor = if ($Ctx.Paths.GameDirValid) { 'Gray' } else { 'Red' }
     Write-ColorLine ("  " + (Pick-Lang $lang 'Игра:     ' 'Game:     ') + $gameStr) $gameColor
-    if ($br.Found -and $br.IsStaging5) {
+    if ($br.Found -and $br.IsStaging5 -and !(Test-ConfirmedBranch $br)) {
+        Write-ColorLine (Pick-Lang $lang '  Ветка:    staging5 [не подтверждена для этой папки]' '  Branch:   staging5 [unconfirmed for this folder]') 'Yellow'
+    } elseif ($br.Found -and $br.IsStaging5) {
         Write-ColorLine ("  " + (Pick-Lang $lang 'Ветка:    ' 'Branch:   ') + "staging5 [OK] (build $($br.BuildId))") 'Green'
     } elseif ($br.Found -and $br.PendingSwitch -and $br.UserBetaKey.Equals('staging5', [System.StringComparison]::OrdinalIgnoreCase)) {
         Write-ColorLine ("  " + (Pick-Lang $lang 'Ветка:    ' 'Branch:   ') + "$($br.EffectiveBranch) [WARNING: " + (Pick-Lang $lang 'Steam выбрал staging5, но загрузка ещё не завершена!' 'Steam selected staging5, but download is not finished yet!') + "] (build $($br.BuildId))") 'Red'
@@ -4420,9 +4240,6 @@ function Show-StatusDashboard {
     Write-ColorLine ("  " + (Pick-Lang $lang 'Workshop: ' 'Workshop: ') + $wsStr) 'DarkGray'
     Write-ColorLine ("  " + (Pick-Lang $lang 'Сейвы:    ' 'Saves:    ') + "$profStr  |  " + (Pick-Lang $lang "Бэкап сейвов: $bakStr" "Save backup: $bakStr")) 'DarkGray'
     Write-ColorLine ("  " + (Pick-Lang $lang 'Источник: ' 'Source:   ') + $srcStr + $(if ($Ctx.Offline) { '  [OFFLINE]' } else { '' })) 'White'
-    if ($Ctx.Source -eq 'workshop') {
-        Write-ColorLine ("            " + (Pick-Lang $lang 'DLL-моды (Mod Economy, Dirt Town Radio, Character Skins, Fast Load) в Workshop — guide-only; установка с GitHub Releases.' 'DLL mods (Mod Economy, Dirt Town Radio, Character Skins, Fast Load) on Workshop are guide-only; install from GitHub Releases.')) 'DarkYellow'
-    }
     Write-ColorLine '------------------------------------------------------------------------------' 'DarkCyan'
 
     $idx = 0
@@ -4430,6 +4247,10 @@ function Show-StatusDashboard {
         $spec = $ev.Spec
         $name = Pick-Lang $lang $spec.name_ru $spec.name_en
         $stText = Format-ModStatusText $ev.Status $lang
+        if ($ev.AvailableVersionLabel -eq '-') {
+            if ($ev.Status -eq 'SelfUpToDate') { $stText = Pick-Lang $lang 'Текущая версия' 'Current version' }
+            if ($ev.Status -eq 'InstalledUpToDate') { $stText = Pick-Lang $lang 'Установлен' 'Installed' }
+        }
         $color = switch ($ev.Status) {
             'InstalledUpToDate'           { 'Green' }
             'ManagedBySteam'              { 'Green' }
@@ -4437,7 +4258,6 @@ function Show-StatusDashboard {
             'SelfUpToDate'                { 'DarkGreen' }
             'UpdateAvailable'             { 'Yellow' }
             'SelfUpdateAvailable'         { 'Yellow' }
-            'InstalledStaleWorkshopCache' { 'Yellow' }
             'ReadyToInstall'              { 'Cyan' }
             'ConflictForeign'             { 'Red' }
             default                       { 'Gray' }
@@ -4453,6 +4273,7 @@ function Show-StatusDashboard {
             Write-ColorLine ("  [$idx] $name  [$($spec.id)]") 'White'
             Write-ColorLine ("      " + (Pick-Lang $lang 'Статус: ' 'Status: ') + $stText + "  |  " + (Pick-Lang $lang 'В игре: ' 'In game: ') + $ev.InGameVersionLabel + "  |  " + (Pick-Lang $lang 'Доступно: ' 'Available: ') + "$($ev.AvailableVersionLabel) ($($ev.WorkshopLabel))") $color
         }
+        foreach ($legacyPath in $ev.LegacyPaths) { Write-ColorLine ("      ! Workshop: $legacyPath") 'Yellow' }
         foreach ($w in $ev.Warnings) {
             Write-ColorLine "      ! $w" 'Yellow'
         }
@@ -4498,35 +4319,68 @@ function Wait-KeyContinue {
     [void](Read-MenuLine (Pick-Lang $Lang 'Нажмите Enter для продолжения...' 'Press Enter to continue...'))
 }
 
+function Show-ConsoleHome {
+    param($Ctx)
+    $lang = $Ctx.Lang
+    $paths = $Ctx.Paths
+    $br = $paths.BranchInfo
+    $rule = '  ' + ('-' * 72)
+    try { if (![Console]::IsOutputRedirected) { Clear-Host } } catch {}
+    Write-ColorLine "  DIRT TOWN   ///   MOD INSTALLER   v$($script:AppVersion)   |   CONSOLE" 'Cyan'
+    Write-ColorLine $rule 'DarkCyan'
+    $ready = $paths.GameDirValid -and $paths.HasDataPack -and (Test-ConfirmedBranch $br)
+    if ($ready) {
+        Write-ColorLine ("  Steam  /  staging5  /  $($br.BuildId)    " + (Pick-Lang $lang 'Игра найдена' 'Game found')) 'Green'
+    } else {
+        Write-ColorLine (Pick-Lang $lang '  [!] Проверьте папку Dirt Town и установленную ветку staging5: [3] / [6]' '  [!] Check the Dirt Town folder and mounted staging5 branch: [3] / [6]') 'Yellow'
+    }
+    $location = if ($Ctx.Source -eq 'bundle') { "Pack $($Ctx.BundleInfo.PackVersion)" } else { 'GitHub Releases' }
+    if ($Ctx.Offline -or $Ctx.Source -eq 'bundle') { $location += '  [offline]' }
+    $copies = if (!$Ctx.BackupSaves) { Pick-Lang $lang 'выкл' 'off' } elseif (!(Test-PlayerProfile $paths.ProfileDir)) { Pick-Lang $lang 'нет профиля' 'no profile' } else { Pick-Lang $lang 'вкл' 'on' }
+    Write-ColorLine (Pick-Lang $lang "  Источник: $location    |    Копия сохранений: $copies" "  Source: $location    |    Back up saves: $copies") 'Gray'
+    Write-ColorLine $rule 'DarkCyan'
+    $labels = @{ mod_economy='Mod Economy'; dirt_radio='Dirt Town Radio (Preview)'; character_skins='Character Skins'; fast_load='Fast Load'; g350d_pack='G 350 d Expedition' }
+    foreach ($ev in (Get-ManageableEvals $Ctx)) {
+        $id = $ev.Spec.id
+        $label = if ($labels.ContainsKey($id)) { $labels[$id] } else { $id }
+        $status = Format-ModStatusText $ev.Status $lang
+        $color = if ($ev.InstalledInGame) { 'Green' } else { 'Gray' }
+        if ($ev.Status -eq 'InstalledUpToDate' -and $ev.AvailableVersionLabel -eq '-') { $status = Pick-Lang $lang 'Установлен' 'Installed' }
+        if ($ev.Status -eq 'UpdateAvailable') { $color = 'Cyan' }
+        if ($ev.Warnings.Count) { $status += '  [!]'; $color = 'Yellow' }
+        if ($ev.IncompleteSet) { $status = Pick-Lang $lang 'Неполный комплект [!]' 'Incomplete set [!]' }
+        if ($ev.LocalDuplicateWarning) { $status = Pick-Lang $lang 'Дубликат: Workshop + mods [!]' 'Duplicate: Workshop + mods [!]' }
+        if ($ev.HasForeignConflict -or $ev.HasBrokenDxgi) { $color = 'Red' }
+        if ($ev.InGameVersionLabel -match '^(?:v[0-9]|rev\.)' -and !$ev.LocalDuplicateWarning) { $status += '  ' + $ev.InGameVersionLabel }
+        Write-ColorLine ('  {0,-28} {1}' -f $label,$status) $color
+    }
+    Write-ColorLine $rule 'DarkCyan'
+    Write-ColorLine (Pick-Lang $lang '  [1] Установить / обновить          [2] Удалить мод' '  [1] Install / update                [2] Uninstall a mod') 'White'
+    Write-ColorLine (Pick-Lang $lang '  [3] Диагностика и очистка          [4] Откат из копии' '  [3] Diagnostics and cleanup         [4] Roll back a backup') 'White'
+    Write-ColorLine (Pick-Lang $lang '  [5] Сменить источник               [6] Папки и копии' '  [5] Change source                   [6] Folders and backups') 'White'
+    $refresh = if ($Ctx.Offline -or $Ctx.Source -eq 'bundle') { Pick-Lang $lang 'Обновить статус' 'Refresh local status' } else { Pick-Lang $lang 'Проверить обновления' 'Check online' }
+    Write-ColorLine (Pick-Lang $lang "  [7] Страницы модов                 [8] $refresh" "  [7] Mod pages                       [8] $refresh") 'White'
+    Write-ColorLine (Pick-Lang $lang '  [9] Сверить файлы SHA-256          [S] Подробный статус' '  [9] Verify files by SHA-256         [S] Detailed status') 'White'
+    Write-ColorLine $rule 'DarkCyan'
+    Write-ColorLine (Pick-Lang $lang '  [L] Язык / Language                [0] Выход' '  [L] Language / Язык                 [0] Exit') 'Gray'
+}
+
 function Start-InteractiveMenu {
     param($Ctx)
-    [void](Invoke-RefreshAll $Ctx)
+    # A double click opens locally. Network work requires an explicit check or install.
+    [void](Invoke-RefreshAll $Ctx -LocalOnly)
 
     while ($true) {
-        Show-StatusDashboard $Ctx -ClearScreen
+        Show-ConsoleHome $Ctx
         $lang = $Ctx.Lang
-        Write-ColorLine (Pick-Lang $lang '  [1] Установить / Обновить мод (выбрать 1..5 или A для всех)' '  [1] Install / Update mod (choose 1..5 or A for all)') 'White'
-        Write-ColorLine (Pick-Lang $lang '  [2] Удалить мод'                                             '  [2] Uninstall mod') 'White'
-        Write-ColorLine (Pick-Lang $lang '  [3] Диагностика и починка запуска (Safe Clean / Фикс DLL)' '  [3] Diagnose & Repair game launch (Safe Clean / DLL Fix)') 'Yellow'
-        Write-ColorLine (Pick-Lang $lang '  [4] Откат из резервной копии (Rollback)'                    '  [4] Rollback from backup') 'White'
-        $menuBInfo = Get-Prop $Ctx 'BundleInfo' $null
-        $srcMenuLabel = if ($null -ne $menuBInfo -and $menuBInfo.Valid) {
-            Pick-Lang $lang '  [5] Сменить источник (Локальный архив / GitHub Releases / Steam Workshop)' '  [5] Switch source (Local Bundle / GitHub Releases / Steam Workshop)'
-        } else {
-            Pick-Lang $lang '  [5] Сменить источник (GitHub Releases / Steam Workshop)' '  [5] Switch source (GitHub Releases / Steam Workshop)'
-        }
-        Write-ColorLine $srcMenuLabel 'White'
-        Write-ColorLine (Pick-Lang $lang '  [6] Настройки путей и бэкапа сейвов'                        '  [6] Configure paths & save backup toggle') 'White'
-        Write-ColorLine (Pick-Lang $lang '  [7] Открыть страницы модов автора (GitHub / Steam)'         '  [7] Open author mod pages (GitHub / Steam)') 'White'
-        Write-ColorLine (Pick-Lang $lang '  [8] Обновить статус'                                        '  [8] Refresh status') 'Gray'
-        Write-ColorLine (Pick-Lang $lang '  [L] Язык / Language (RU <-> EN)'                            '  [L] Language / Язык (EN <-> RU)') 'Gray'
-        Write-ColorLine (Pick-Lang $lang '  [0] Выход'                                                  '  [0] Exit') 'Gray'
-        Write-Host ''
-
         $rawChoice = Read-MenuLine (Pick-Lang $lang 'Выберите пункт' 'Select option')
         if ($null -eq $rawChoice) { return 0 }
         $choice = $rawChoice.Trim()
         switch ($choice.ToUpperInvariant()) {
+            'S' {
+                Show-StatusDashboard $Ctx -ClearScreen
+                Wait-KeyContinue $lang
+            }
             '1' {
                 $mods = @(Get-ManageableEvals $Ctx)
                 Write-Host ''
@@ -4536,36 +4390,56 @@ function Start-InteractiveMenu {
                 }
                 Write-ColorLine (Pick-Lang $lang '  [A] Установить/обновить ВСЕ выбранные моды по очереди' '  [A] Install/update ALL mods one by one') 'Cyan'
                 Write-ColorLine (Pick-Lang $lang '  [0] Назад' '  [0] Back') 'DarkGray'
-                $rawPick = Read-MenuLine (Pick-Lang $lang 'Номер мода (1..5, A или 0)' 'Mod number (1..5, A, or 0)')
+                $rawPick = Read-MenuLine (Pick-Lang $lang 'Номер или список через запятую (1,4), A или 0' 'Number or comma-separated list (1,4), A, or 0')
                 if ($null -eq $rawPick) { return 0 }
                 $pick = $rawPick.Trim().ToUpperInvariant()
                 if ($pick -eq '0' -or $pick -eq '') { continue }
-                if ($pick -eq 'A') {
-                    $rawConf = Read-MenuLine (Pick-Lang $lang 'Подтвердите установку/обновление всех модов [y/N]' 'Confirm install/update of all mods [y/N]')
+                if ($pick -eq 'A' -or $pick.Contains(',')) {
+                    if ($pick -ne 'A') {
+                        $selected = New-Object System.Collections.Generic.List[object]
+                        $seen = @{}; $validPick = $true
+                        foreach ($part in $pick.Split(',')) {
+                            $index = 0
+                            if (![int]::TryParse($part.Trim(), [ref]$index) -or $index -lt 1 -or $index -gt $mods.Count -or $seen.ContainsKey($index)) {
+                                $validPick = $false; break
+                            }
+                            $seen[$index] = $true; $selected.Add($mods[$index-1])
+                        }
+                        if (!$validPick) {
+                            Write-ColorLine (Pick-Lang $lang 'Проверьте номера: пропуски и повторы недопустимы.' 'Check the numbers: no blanks or duplicates.') 'Yellow'
+                            Wait-KeyContinue $lang; continue
+                        }
+                        $mods = $selected.ToArray()
+                    }
+                    $names = ($mods | ForEach-Object { $_.Spec.id }) -join ', '
+                    Write-ColorLine ("  $($Ctx.Source) -> $names") 'Cyan'
+                    $rawConf = Read-MenuLine (Pick-Lang $lang 'Установить или обновить перечисленные моды? [y/N]' 'Install or update the listed mods? [y/N]')
                     if ($null -eq $rawConf) { return 0 }
                     if ($rawConf.Trim() -match '^(y|yes|д|да)$') {
                         if (-not (Test-BundleBatch $Ctx $mods)) { Wait-KeyContinue $lang; continue }
                         foreach ($me in $mods) {
                             if ($me.Spec.install_type -eq 'native_workshop_mod' -and $me.Status -eq 'ManagedBySteam' -and -not $Ctx.ForceLocalNative) {
                                 $mt = Pick-Lang $lang $me.Spec.name_ru $me.Spec.name_en
-                                Write-ColorLine ("  -> [$($me.Spec.id)] " + (Pick-Lang $lang "$mt уже подключён через Steam Workshop — пропущено." "$mt is already managed by Steam Workshop — skipped.")) 'DarkCyan'
+                                Write-ColorLine ("  -> [$($me.Spec.id)] " + (Pick-Lang $lang "$mt — пропущено: старая копия Workshop. Сделайте копию личных правок, отключите прежнюю подписку и проверьте снова." "$mt skipped: legacy Workshop copy. Save personal edits outside mods, disable the old subscription and rescan.")) 'DarkCyan'
                                 continue
                             }
                             $r = Invoke-InstallOrUpdateMod -Ctx $Ctx -ModId $me.Spec.id -Interactive $true
                             $rc = if ($r.Success) { 'Green' } else { 'Red' }
                             Write-ColorLine ("  -> " + $r.Message) $rc
-                            if (-not $r.Success -and $Ctx.Source -eq 'bundle') { break }
+                            if (-not $r.Success -and ($Ctx.Source -eq 'bundle' -or $pick -ne 'A')) { break }
                         }
-                        [void](Invoke-RefreshAll $Ctx -Quiet)
+                        [void](Invoke-RefreshAll $Ctx -Quiet -LocalOnly)
                         Wait-KeyContinue $lang
                     }
-                } elseif ($pick -match '^\d+$') {
+                } elseif ($pick -match '^\d{1,4}$') {
                     $n = [int]$pick
                     if ($n -ge 1 -and $n -le $mods.Count) {
-                        $r = Invoke-InstallOrUpdateMod -Ctx $Ctx -ModId $mods[$n - 1].Spec.id -Interactive $true
+                        $one = $mods[$n-1].Spec
+                        if (!(Read-MenuConfirmYes (Pick-Lang $lang "Установить $($one.id) из $($Ctx.Source)? [y/N]" "Install $($one.id) from $($Ctx.Source)? [y/N]"))) { continue }
+                        $r = Invoke-InstallOrUpdateMod -Ctx $Ctx -ModId $one.id -Interactive $true
                         $rc = if ($r.Success) { 'Green' } else { 'Red' }
                         Write-ColorLine ("  -> " + $r.Message) $rc
-                        [void](Invoke-RefreshAll $Ctx -Quiet)
+                        [void](Invoke-RefreshAll $Ctx -Quiet -LocalOnly)
                         Wait-KeyContinue $lang
                     }
                 }
@@ -4581,13 +4455,15 @@ function Start-InteractiveMenu {
                 $rawPick = Read-MenuLine (Pick-Lang $lang 'Какой мод удалить (1..5 или 0)' 'Which mod to uninstall (1..5 or 0)')
                 if ($null -eq $rawPick) { return 0 }
                 $pick = $rawPick.Trim()
-                if ($pick -match '^\d+$') {
+                if ($pick -match '^\d{1,8}$') {
                     $n = [int]$pick
                     if ($n -ge 1 -and $n -le $mods.Count) {
-                        $r = Invoke-UninstallMod -Ctx $Ctx -ModId $mods[$n - 1].Spec.id -Interactive $true
+                        $mid = $mods[$n - 1].Spec.id
+                        if (!(Read-MenuConfirmYes (Pick-Lang $lang "Удалить $mid после создания копии? [y/N]" "Back up and uninstall ${mid}? [y/N]"))) { continue }
+                        $r = Invoke-UninstallMod -Ctx $Ctx -ModId $mid -Interactive $true
                         $rc = if ($r.Success) { 'Green' } else { 'Red' }
                         Write-ColorLine ("  -> " + $r.Message) $rc
-                        [void](Invoke-RefreshAll $Ctx -Quiet)
+                        [void](Invoke-RefreshAll $Ctx -Quiet -LocalOnly)
                         Wait-KeyContinue $lang
                     }
                 }
@@ -4614,7 +4490,7 @@ function Start-InteractiveMenu {
                         $r = Invoke-RepairClean -Ctx $Ctx -Interactive $true
                         $rc = if ($r.Success) { 'Green' } else { 'Red' }
                         Write-ColorLine ("  -> " + $r.Message) $rc
-                        [void](Invoke-RefreshAll $Ctx -Quiet)
+                        [void](Invoke-RefreshAll $Ctx -Quiet -LocalOnly)
                         Wait-KeyContinue $lang
                     }
                 } elseif ($sub -eq 'B') {
@@ -4632,8 +4508,10 @@ function Start-InteractiveMenu {
                     if ($toFix.Count -eq 0) {
                         Write-ColorLine (Pick-Lang $lang '  Не найдено проблемных или устаревших установленных модов.' '  No broken or outdated installed mods found.') 'Green'
                     } else {
+                        Write-ColorLine ('  ' + ($toFix -join ', ')) 'Cyan'
+                        if (!(Read-MenuConfirmYes (Pick-Lang $lang 'Переустановить перечисленные моды? [y/N]' 'Reinstall the listed mods? [y/N]'))) { $Ctx.Source = $prevSrc; continue }
                         $selected = @(Get-ManageableEvals $Ctx | Where-Object { $toFix.Contains($_.Spec.id) })
-                        if (-not (Test-BundleBatch $Ctx $selected)) { Wait-KeyContinue $lang; continue }
+                        if (-not (Test-BundleBatch $Ctx $selected)) { $Ctx.Source = $prevSrc; Wait-KeyContinue $lang; continue }
                         foreach ($mid in $toFix) {
                             $r = Invoke-InstallOrUpdateMod -Ctx $Ctx -ModId $mid -Interactive $true
                             $rc = if ($r.Success) { 'Green' } else { 'Red' }
@@ -4642,7 +4520,7 @@ function Start-InteractiveMenu {
                         }
                     }
                     $Ctx.Source = $prevSrc
-                    [void](Invoke-RefreshAll $Ctx -Quiet)
+                    [void](Invoke-RefreshAll $Ctx -Quiet -LocalOnly)
                     Wait-KeyContinue $lang
                 } elseif ($sub -eq 'C') {
                     $baks = @(Get-BackupList $Ctx.Paths.StateDir)
@@ -4657,10 +4535,12 @@ function Start-InteractiveMenu {
                             if ($null -eq $rawSa) { return 0 }
                             if ($rawSa.Trim() -match '^(y|yes|д|да)$') { $rs = $true }
                         }
+                        $question = if ($rs) { Pick-Lang $lang 'Подтвердите откат С ЗАМЕНОЙ СОХРАНЕНИЙ [y/N]' 'Roll back AND REPLACE SAVES? [y/N]' } else { Pick-Lang $lang 'Подтвердите откат без замены сохранений [y/N]' 'Roll back without replacing saves? [y/N]' }
+                        if (!(Read-MenuConfirmYes $question)) { continue }
                         $r = Invoke-RollbackBackup -Ctx $Ctx -BackupRef $latest.backup_dir -RestoreSaves $rs
                         $rc = if ($r.Success) { 'Green' } else { 'Red' }
                         Write-ColorLine ("  -> " + $r.Message) $rc
-                        [void](Invoke-RefreshAll $Ctx -Quiet)
+                        [void](Invoke-RefreshAll $Ctx -Quiet -LocalOnly)
                     }
                     Wait-KeyContinue $lang
                 }
@@ -4682,7 +4562,7 @@ function Start-InteractiveMenu {
                 $rawPick = Read-MenuLine (Pick-Lang $lang 'Выберите бэкап для отката' 'Choose backup to roll back')
                 if ($null -eq $rawPick) { return 0 }
                 $pick = $rawPick.Trim()
-                if ($pick -match '^\d+$') {
+                if ($pick -match '^\d{1,8}$') {
                     $n = [int]$pick
                     if ($n -ge 1 -and $n -le $baks.Count) {
                         $b = $baks[$n - 1]
@@ -4692,10 +4572,12 @@ function Start-InteractiveMenu {
                             if ($null -eq $rawSa) { return 0 }
                             if ($rawSa.Trim() -match '^(y|yes|д|да)$') { $rs = $true }
                         }
+                        $question = if ($rs) { Pick-Lang $lang 'Подтвердите откат С ЗАМЕНОЙ СОХРАНЕНИЙ [y/N]' 'Roll back AND REPLACE SAVES? [y/N]' } else { Pick-Lang $lang 'Подтвердите откат без замены сохранений [y/N]' 'Roll back without replacing saves? [y/N]' }
+                        if (!(Read-MenuConfirmYes $question)) { continue }
                         $r = Invoke-RollbackBackup -Ctx $Ctx -BackupRef $b.backup_dir -RestoreSaves $rs
                         $rc = if ($r.Success) { 'Green' } else { 'Red' }
                         Write-ColorLine ("  -> " + $r.Message) $rc
-                        [void](Invoke-RefreshAll $Ctx -Quiet)
+                        [void](Invoke-RefreshAll $Ctx -Quiet -LocalOnly)
                         Wait-KeyContinue $lang
                     }
                 }
@@ -4703,25 +4585,12 @@ function Start-InteractiveMenu {
             '5' {
                 $cycBInfo = Get-Prop $Ctx 'BundleInfo' $null
                 if ($null -ne $cycBInfo -and $cycBInfo.Valid) {
-                    $Ctx.Source = switch ($Ctx.Source) {
-                        'bundle' { 'github' }
-                        'github' { 'workshop' }
-                        default  { 'bundle' }
-                    }
+                    $Ctx.Source = if ($Ctx.Source -eq 'bundle') { 'github' } else { 'bundle' }
                 } else {
-                    $Ctx.Source = if ($Ctx.Source -eq 'github') { 'workshop' } else { 'github' }
-                }
-                if ($Ctx.Source -eq 'github' -or $Ctx.Source -eq 'workshop') {
-                    $Ctx.Config.source = $Ctx.Source
-                    try { Save-AppConfig -StateDir $Ctx.Paths.StateDir -Config $Ctx.Config } catch {}
-                }
-                if ($Ctx.Source -eq 'workshop') {
-                    Write-ColorLine (Pick-Lang $lang `
-                        '  [i] Подсказка: DLL-моды (Mod Economy, Dirt Town Radio, Character Skins, Fast Load) в Steam Workshop работают как guide-only (только гайд) и устанавливаются с GitHub Releases.' `
-                        '  [i] Note: DLL mods (Mod Economy, Dirt Town Radio, Character Skins, Fast Load) on Steam Workshop are guide-only and are installed from GitHub Releases.') 'Yellow'
+                    Write-ColorLine (Pick-Lang $lang 'Доступен GitHub. Для старого локального архива укажите --bundle-dir с папкой PACK_MANIFEST.json.' 'GitHub is available. For an existing local bundle, pass --bundle-dir with its PACK_MANIFEST.json folder.') 'Gray'
                     Wait-KeyContinue $lang
                 }
-                [void](Invoke-RefreshAll $Ctx -Quiet)
+                [void](Invoke-RefreshAll $Ctx -Quiet -LocalOnly)
             }
             '6' {
                 Write-Host ''
@@ -4758,7 +4627,7 @@ function Start-InteractiveMenu {
                     $Ctx.Paths.GameDir = $auto.GameDir; $Ctx.Paths.WorkshopDir = $auto.WorkshopDir; $Ctx.Paths.ProfileDir = $auto.ProfileDir
                 } else { continue }
                 try { Save-AppConfig -StateDir $Ctx.Paths.StateDir -Config $Ctx.Config } catch {}
-                [void](Invoke-RefreshAll $Ctx -Quiet)
+                [void](Invoke-RefreshAll $Ctx -Quiet -LocalOnly)
             }
             '7' {
                 Write-Host ''
@@ -4768,11 +4637,7 @@ function Start-InteractiveMenu {
                     if ($m.github_repo -ne '') {
                         $urls.Add(@{ Label = "$nm [GitHub]"; Url = "https://github.com/$($m.github_repo)/releases" })
                     }
-                    if (Test-SpecHasWorkshopId $m) {
-                        $urls.Add(@{ Label = "$nm [Steam Workshop $($m.workshop_id)]"; Url = "https://steamcommunity.com/sharedfiles/filedetails/?id=$($m.workshop_id)" })
-                    }
                 }
-                $urls.Add(@{ Label = (Pick-Lang $lang 'Все моды druidqwerty для Dirt Town [Steam Workshop]' 'All druidqwerty Dirt Town mods [Steam Workshop]'); Url = "https://steamcommunity.com/profiles/$($script:AuthorSteamId64)/myworkshopfiles/?appid=$($script:DirtTownAppIdStr)" })
                 for ($i = 0; $i -lt $urls.Count; $i++) {
                     Write-ColorLine ("  [$($i+1)] $($urls[$i].Label)") 'White'
                 }
@@ -4780,7 +4645,7 @@ function Start-InteractiveMenu {
                 $rawOp = Read-MenuLine (Pick-Lang $lang 'Открыть ссылку' 'Open link')
                 if ($null -eq $rawOp) { return 0 }
                 $op = $rawOp.Trim()
-                if ($op -match '^\d+$') {
+                if ($op -match '^\d{1,8}$') {
                     $n = [int]$op
                     if ($n -ge 1 -and $n -le $urls.Count) {
                         try { Start-Process $urls[$n - 1].Url } catch {}
@@ -4790,11 +4655,15 @@ function Start-InteractiveMenu {
             '8' {
                 [void](Invoke-RefreshAll $Ctx)
             }
+            '9' {
+                [void](Invoke-VerifyInstalledFiles $Ctx.Paths $lang)
+                Wait-KeyContinue $lang
+            }
             'L' {
                 $Ctx.Lang = if ($Ctx.Lang -eq 'ru') { 'en' } else { 'ru' }
                 $Ctx.Config.language = $Ctx.Lang
                 try { Save-AppConfig -StateDir $Ctx.Paths.StateDir -Config $Ctx.Config } catch {}
-                [void](Invoke-RefreshAll $Ctx -Quiet)
+                [void](Invoke-RefreshAll $Ctx -Quiet -LocalOnly)
             }
             '0' { return 0 }
             'Q' { return 0 }
@@ -4806,25 +4675,149 @@ function Start-InteractiveMenu {
 # 12. CLI Help & Entry Point
 # ==============================================================================
 
+function Test-ConfirmedBranch {
+    param($Branch)
+    # UserConfig alone describes a request, not the branch mounted by Steam.
+    return ($Branch.Found -and $Branch.AppId -eq $script:DirtTownAppId -and
+        (Get-PropBool $Branch 'TargetMatches' $false) -and $Branch.HasMountedCfg -and $Branch.IsStaging5 -and -not $Branch.PendingSwitch)
+}
+
+function Test-PlayerProfile {
+    param([string]$Folder)
+    if (!$Folder -or ![IO.Directory]::Exists($Folder) -or [IO.Path]::GetFileName($Folder.TrimEnd('\')) -notmatch '^[0-9]{1,20}$') { return $false }
+    return ([IO.Directory]::Exists([IO.Path]::Combine($Folder,'saves')) -or
+        [IO.Directory]::Exists([IO.Path]::Combine($Folder,'player')) -or
+        [IO.File]::Exists([IO.Path]::Combine($Folder,'settings.machine.toml')))
+}
+
+# A read-only snapshot is not a lock. Match its local inventory again after
+# acquiring the writer mutex, so a second installer cannot widen a reviewed
+# operation. Do not include UI language, remote status or selection preferences.
+function Get-LocalPlanState {
+    param($Ctx)
+    $p = $Ctx.Paths
+    $br = $p.BranchInfo
+    $parts = New-Object System.Collections.Generic.List[string]
+    foreach ($field in 'GameDir','WorkshopDir','ProfileDir','StateDir') {
+        $value = [string]$p[$field]
+        if ($value) { $value = [IO.Path]::GetFullPath($value).TrimEnd('\').ToLowerInvariant() }
+        $parts.Add("$field=$value")
+    }
+    $valid = Test-PlayerProfile $p.ProfileDir
+    $saveFiles = 0
+    if ($valid) {
+        foreach ($d in 'saves','player') { $saveFiles += @(Collect-RelativeFilesUnderDir $p.ProfileDir $d).Count }
+    }
+    $parts.Add("profile=$valid/$saveFiles")
+    $parts.Add("game=$($p.GameDirValid)/$($p.HasDataPack)/$($br.BuildId)/$($br.EffectiveBranch)/$(Test-ConfirmedBranch $br)")
+    $parts.Add("source=$($Ctx.Source)")
+    if ($Ctx.Source -eq 'bundle') {
+        foreach ($f in 'PACK_MANIFEST.json','SHA256SUMS.txt') {
+            $src = [IO.Path]::Combine($Ctx.BundleInfo.BundleDir,$f)
+            if ([IO.File]::Exists($src)) { $parts.Add("pack=$f/$(Get-FileSha256 $src)") }
+        }
+    }
+    foreach ($ev in (Get-ManageableEvals $Ctx)) {
+        if ($ev.Spec.install_type -eq 'native_workshop_mod') {
+            foreach ($legacy in $ev.LegacyPaths) { $parts.Add("old-copy=$legacy") }
+            $parts.Add("native=$($ev.Spec.id)/$($ev.Status -eq 'ManagedBySteam')")
+            if ($valid) {
+                foreach ($rel in (Collect-RelativeFilesUnderDir $p.ProfileDir ("mods/" + $ev.Spec.native_mod_folder))) {
+                    $parts.Add("profile-file=$rel/$(Get-FileSha256 (Join-RelPath $p.ProfileDir $rel))")
+                }
+            }
+        } else {
+            foreach ($file in $ev.FileStatuses) {
+                if ($file.GameSha256) { $parts.Add("game-file=$($file.RelPath)/$($file.GameSha256)") }
+            }
+        }
+    }
+    $stateFile = [IO.Path]::Combine($p.StateDir,'installed_state.json')
+    if ([IO.File]::Exists($stateFile)) { $parts.Add("state=$(Get-FileSha256 $stateFile)") }
+    $copies = @(foreach ($bak in (Get-BackupList $p.StateDir)) {
+        if ($bak.id -ne [IO.Path]::GetFileName($bak.backup_dir)) { continue }
+        $path = [IO.Path]::Combine($bak.backup_dir,'backup_manifest.json')
+        $parts.Add("backup=$($bak.id)/$(Get-FileSha256 $path)")
+        $bak
+    })
+    return @{ Token = Get-InventoryDigest $parts.ToArray(); Valid = $valid; SaveFiles = $saveFiles; Backups = $copies }
+}
+
+function Get-StrictTargetError {
+    param($Ctx, $Spec)
+    if (-not (Get-PropBool $Ctx 'StrictTarget' $false)) { return '' }
+    $p = $Ctx.Paths
+    if ($Spec.install_type -eq 'native_workshop_mod' -or $Ctx.BackupSaves) {
+        if (!(Test-PlayerProfile $p.ProfileDir)) {
+            return (Pick-Lang $Ctx.Lang '--strict-target: укажите числовую папку профиля с saves, player или settings.machine.toml.' '--strict-target: select a numeric profile folder with saves, player or settings.machine.toml.')
+        }
+    }
+    if ($Spec.install_type -notin @('game_root_files','game_root_and_dir')) { return '' }
+    if ($p.GameDirValid -and $p.HasDataPack -and (Test-ConfirmedBranch $p.BranchInfo)) { return '' }
+    return (Pick-Lang $Ctx.Lang `
+        '--strict-target: нужны dirttown.exe, data.pack и установленная ветка staging5 (AppID 5275590) без незавершённого переключения.' `
+        '--strict-target: requires dirttown.exe, data.pack and mounted staging5 (AppID 5275590) without a pending branch switch.')
+}
+
+function Write-InstallerSnapshot {
+    param($Ctx)
+    $p = $Ctx.Paths
+    $br = $p.BranchInfo
+    $bundle = $Ctx.BundleInfo
+    $local = Get-LocalPlanState $Ctx
+    $snapshot = [ordered]@{
+        stateToken = $local.Token; saveFiles = $local.SaveFiles; gameMatchesManifest = Get-PropBool $br 'TargetMatches' $false
+        schema = 1; version = $script:AppVersion; language = $Ctx.Lang.ToLowerInvariant(); source = $Ctx.Source.ToLowerInvariant()
+        gameDir = [string]$p.GameDir; workshopDir = [string]$p.WorkshopDir; profileDir = [string]$p.ProfileDir; stateDir = [string]$p.StateDir
+        gameValid = $p.GameDirValid; hasDataPack = $p.HasDataPack; profileValid = $local.Valid; workshopValid = $p.WorkshopDirValid
+        backupSaves = $Ctx.BackupSaves; branch = [string]$br.EffectiveBranch; branchOk = Test-ConfirmedBranch $br
+        pendingSwitch = $br.PendingSwitch; buildId = [string]$br.BuildId; running = @(Get-RunningGameProcesses)
+        bundleDir = [string]$bundle.BundleDir; packVersion = [string]$bundle.PackVersion; bundleConflict = $bundle.HashConflict
+        mods = @(foreach ($ev in (Get-ManageableEvals $Ctx)) {
+            [ordered]@{
+                id = $ev.Spec.id; status = $ev.Status; installed = $ev.InstalledInGame; foreign = $ev.HasForeignConflict
+                duplicate = $ev.LocalDuplicateWarning; broken = $ev.HasBrokenDxgi; legacyPaths = @($ev.LegacyPaths)
+                current = [string]$ev.InGameVersionLabel; available = [string]$ev.AvailableVersionLabel
+                warnings = $ev.Warnings.ToArray(); inBundle = ($bundle.Valid -and $bundle.Mods.ContainsKey($ev.Spec.id))
+            }
+        })
+        backups = @(foreach ($bak in $local.Backups) {
+            [ordered]@{
+                id = $bak.id; modId = $bak.mod_id; action = $bak.action; timestamp = [string]$bak.timestamp
+                includesSaves = $bak.includes_saves; files = $bak.saved_files.Count
+            }
+        })
+    }
+    Write-Host (ConvertTo-Json -InputObject $snapshot -Depth 6 -Compress)
+}
+
 function Show-CliHelp {
     param([string]$Lang)
+    $commandName = if ($env:DTINST_SELF -like '*.exe') { 'DirtTownModInstaller.Console.exe' } else { 'DirtTownModInstaller.bat' }
     if ($Lang -eq 'ru') {
         Write-Host @"
 Dirt Town Mod Installer v$($script:AppVersion) (druidqwerty) — Установщик модов и починка запуска
 
 Использование:
-  DirtTownModInstaller.bat                        Интерактивное меню RU/EN
-  DirtTownModInstaller.bat --status               Показать статус модов и ветки staging5
-  DirtTownModInstaller.bat --diagnose             Диагностика запуска (DLL, staging5, дубли, .NET/WebView2)
-  DirtTownModInstaller.bat --repair-clean         Safe Clean: бэкап + удалить DLL-моды для ванильного запуска
-  DirtTownModInstaller.bat --install <id|all>     Установить/обновить мод (mod_economy, dirt_radio, character_skins, fast_load, g350d_pack)
-  DirtTownModInstaller.bat --uninstall <id>       Удалить мод (личные конфиги сохраняются, бэкап создаётся)
-  DirtTownModInstaller.bat --rollback <id|path>   Побайтовый откат с проверкой SHA-256
+  $commandName                        Интерактивное меню RU/EN
+  $commandName --status               Показать статус модов и ветки staging5
+  $commandName --verify-files         Сверить файлы по SHA-256 без сети и исправлений
+  $commandName --snapshot             Одна строка JSON (UTF-8), по умолчанию без сети
+  $commandName --install-set "id,id"  Только указанные моды, без all; остановка при ошибке
+  $commandName --diagnose             Диагностика запуска (DLL, staging5, дубли, .NET/WebView2)
+  $commandName --repair-clean         Safe Clean: бэкап + удалить DLL-моды для ванильного запуска
+  $commandName --install <id|all>     Установить/обновить мод (mod_economy, dirt_radio, character_skins, fast_load, g350d_pack)
+  $commandName --uninstall <id>       Удалить мод (личные конфиги сохраняются, бэкап создаётся)
+  $commandName --rollback <id|path>   Побайтовый откат с проверкой SHA-256
 
 Флаги:
-  --source github|workshop|bundle  Источник установки (по умолчанию: bundle при наличии PACK_MANIFEST.json рядом, иначе github)
+  --source github|bundle  Загрузка с GitHub или уже имеющийся локальный архив
   --bundle-dir <path>              Папка локального архива с PACK_MANIFEST.json
   --offline                        Не выполнять сетевые запросы
+  --online                   Проверить обновления в --snapshot (кроме --offline и bundle)
+  --strict-target            Для установки DLL нужны AppID 5275590, активная staging5 и data.pack; без обхода
+  --expect-state <token>     Разрешить операцию только для stateToken из --snapshot
+  --backup-saves             Копировать saves/ и player/ независимо от настроек
   --dry-run                  Только показать план, не менять файлы
   --allow-foreign            Разрешить замену/удаление чужой DLL (осторожно!)
   --force-local-native       Разрешить локальную установку g350d_pack даже при подписке в Workshop
@@ -4845,18 +4838,25 @@ Dirt Town Mod Installer v$($script:AppVersion) (druidqwerty) — Установ�
 Dirt Town Mod Installer v$($script:AppVersion) (druidqwerty) — Mod Manager & Launch Rescue Tool
 
 Usage:
-  DirtTownModInstaller.bat                        Interactive RU/EN menu
-  DirtTownModInstaller.bat --status               Show mod & staging5 branch status
-  DirtTownModInstaller.bat --diagnose             Run launch diagnostics (DLLs, staging5, duplicates, .NET/WebView2)
-  DirtTownModInstaller.bat --repair-clean         Safe Clean: backup + remove author mod DLLs for vanilla launch
-  DirtTownModInstaller.bat --install <id|all>     Install/update mod (mod_economy, dirt_radio, character_skins, fast_load, g350d_pack)
-  DirtTownModInstaller.bat --uninstall <id>       Uninstall mod (preserves personal configs, creates backup)
-  DirtTownModInstaller.bat --rollback <id|path>   Byte-exact rollback with pre/post SHA-256 verification
+  $commandName                        Interactive RU/EN menu
+  $commandName --status               Show mod & staging5 branch status
+  $commandName --verify-files         Compare recorded SHA-256 offline, no repairs
+  $commandName --snapshot             One UTF-8 JSON line, offline by default
+  $commandName --install-set "id,id"  Only the named mods, no all; stop on first error
+  $commandName --diagnose             Run launch diagnostics (DLLs, staging5, duplicates, .NET/WebView2)
+  $commandName --repair-clean         Safe Clean: backup + remove author mod DLLs for vanilla launch
+  $commandName --install <id|all>     Install/update mod (mod_economy, dirt_radio, character_skins, fast_load, g350d_pack)
+  $commandName --uninstall <id>       Uninstall mod (preserves personal configs, creates backup)
+  $commandName --rollback <id|path>   Byte-exact rollback with pre/post SHA-256 verification
 
 Flags:
-  --source github|workshop|bundle  Install source (default: bundle if sibling PACK_MANIFEST.json exists, else github)
+  --source github|bundle  GitHub Releases or a previously extracted bundle
   --bundle-dir <path>              Path to local bundle archive containing PACK_MANIFEST.json
   --offline                        Skip all network requests
+  --online                   Check updates in --snapshot (except with --offline or bundle)
+  --strict-target            DLL installs require AppID 5275590, mounted staging5 and data.pack; no bypass
+  --expect-state <token>     Require unchanged stateToken from --snapshot before writing
+  --backup-saves             Back up saves/ and player/ regardless of config
   --dry-run                  Simulate only, do not modify disk
   --allow-foreign            Allow overwriting/deleting unrecognized foreign DLLs
   --force-local-native       Allow local g350d_pack install even when subscribed on Workshop
@@ -4890,6 +4890,10 @@ function Invoke-Main {
         ProfDirOverride   = ''
         StateDirOverride  = ''
         Offline           = $false
+        Online            = $false
+        StrictTarget      = $false
+        ExpectedState     = ''
+        BackupSaves       = $false
         DryRun            = $false
         AllowForeign      = $false
         ForceLocalNative  = $false
@@ -4902,7 +4906,26 @@ function Invoke-Main {
 
     for ($i = 0; $i -lt $CliArgs.Length; $i++) {
         $a = $CliArgs[$i]
+        if ($opts.Action -and $a -in @('--snapshot','--verify-files','--status','--diagnose','--repair-clean','--install','--install-set','--uninstall','--rollback')) {
+            Write-ColorLine 'Specify only one action.' 'Red'; return 2
+        }
+        if ($a -in @('--expect-state','--game-dir','--workshop-dir','--profile-dir','--state-dir','--bundle-dir','--install','--install-set','--uninstall','--rollback','--lang','--source') -and
+            ($i+1 -ge $CliArgs.Length -or [string]::IsNullOrWhiteSpace($CliArgs[$i+1]) -or $CliArgs[$i+1].StartsWith('--'))) {
+            Write-ColorLine "Missing argument for $a" 'Red'; return 2
+        }
         switch ($a.ToLowerInvariant()) {
+            '--snapshot'           { $opts.Action = 'snapshot' }
+            '--verify-files'       { $opts.Action = 'verify-files' }
+            '--install-set'        { $opts.Action = 'install-set'; $opts.Target = $CliArgs[++$i] }
+            '--strict-target'      { $opts.StrictTarget = $true }
+            '--expect-state' {
+                if ($opts.ExpectedState -or $CliArgs[$i+1] -notmatch '^[0-9a-fA-F]{64}$') {
+                    Write-ColorLine 'Invalid --expect-state.' 'Red'; return 2
+                }
+                $opts.ExpectedState = $CliArgs[++$i]
+            }
+            '--backup-saves'       { $opts.BackupSaves = $true }
+            '--online'             { $opts.Online = $true }
             '--help'               { $opts.ShowHelp = $true }
             '-h'                   { $opts.ShowHelp = $true }
             '/?'                   { $opts.ShowHelp = $true }
@@ -4911,47 +4934,37 @@ function Invoke-Main {
             '--diagnose'           { $opts.Action = 'diagnose' }
             '--repair-clean'       { $opts.Action = 'repair-clean' }
             '--install' {
-                if (($i + 1) -ge $CliArgs.Length) { Write-ColorLine 'Missing argument for --install' 'Red'; return 2 }
                 $opts.Action = 'install'; $opts.Target = $CliArgs[++$i]
             }
             '--uninstall' {
-                if (($i + 1) -ge $CliArgs.Length) { Write-ColorLine 'Missing argument for --uninstall' 'Red'; return 2 }
                 $opts.Action = 'uninstall'; $opts.Target = $CliArgs[++$i]
             }
             '--rollback' {
-                if (($i + 1) -ge $CliArgs.Length) { Write-ColorLine 'Missing argument for --rollback' 'Red'; return 2 }
                 $opts.Action = 'rollback'; $opts.Target = $CliArgs[++$i]
             }
             '--source' {
-                if (($i + 1) -ge $CliArgs.Length) { Write-ColorLine 'Missing argument for --source' 'Red'; return 2 }
                 $sv = $CliArgs[++$i].ToLowerInvariant()
-                if ($sv -ne 'github' -and $sv -ne 'workshop' -and $sv -ne 'bundle') { Write-ColorLine "Invalid --source '$sv' (expected github, workshop, or bundle)" 'Red'; return 2 }
+                if ($sv -notin @('github','bundle','workshop')) { Write-ColorLine "Invalid --source '$sv' (expected github or bundle)" 'Red'; return 2 }
                 $opts.SourceOverride = $sv
             }
             '--bundle-dir' {
-                if (($i + 1) -ge $CliArgs.Length) { Write-ColorLine 'Missing argument for --bundle-dir' 'Red'; return 2 }
                 $opts.BundleDirOverride = $CliArgs[++$i]
             }
             '--lang' {
-                if (($i + 1) -ge $CliArgs.Length) { Write-ColorLine 'Missing argument for --lang' 'Red'; return 2 }
                 $lv = $CliArgs[++$i].ToLowerInvariant()
                 if ($lv -ne 'ru' -and $lv -ne 'en') { Write-ColorLine "Invalid --lang '$lv' (expected ru or en)" 'Red'; return 2 }
                 $opts.LangOverride = $lv
             }
             '--game-dir' {
-                if (($i + 1) -ge $CliArgs.Length) { Write-ColorLine 'Missing argument for --game-dir' 'Red'; return 2 }
                 $opts.GameDirOverride = $CliArgs[++$i]
             }
             '--workshop-dir' {
-                if (($i + 1) -ge $CliArgs.Length) { Write-ColorLine 'Missing argument for --workshop-dir' 'Red'; return 2 }
                 $opts.WsDirOverride = $CliArgs[++$i]
             }
             '--profile-dir' {
-                if (($i + 1) -ge $CliArgs.Length) { Write-ColorLine 'Missing argument for --profile-dir' 'Red'; return 2 }
                 $opts.ProfDirOverride = $CliArgs[++$i]
             }
             '--state-dir' {
-                if (($i + 1) -ge $CliArgs.Length) { Write-ColorLine 'Missing argument for --state-dir' 'Red'; return 2 }
                 $opts.StateDirOverride = $CliArgs[++$i]
             }
             '--offline'            { $opts.Offline = $true }
@@ -4971,12 +4984,62 @@ function Invoke-Main {
         }
     }
 
+    if ($opts.ShowHelp -and $opts.Action -in @('snapshot','install-set','verify-files')) {
+        Write-ColorLine 'Use --help separately.' 'Red'; return 2
+    }
+    if ($opts.BackupSaves -and $opts.NoSaveBackup) {
+        Write-ColorLine 'Conflicting flags: --backup-saves and --no-save-backup.' 'Red'; return 2
+    }
     if ($opts.ShowHelp) {
         $helpLang = if ($opts.LangOverride -ne '') { $opts.LangOverride } else { Get-DefaultLanguage }
         Show-CliHelp -Lang $helpLang
         return 0
     }
 
+    if ($opts.SourceOverride -eq 'workshop') {
+        $language = if ($opts.LangOverride) { $opts.LangOverride } else { Get-DefaultLanguage }
+        Write-ColorLine (Get-RetiredSourceMessage $language) 'Yellow'
+        return 2
+    }
+    if ($opts.ExpectedState -and $opts.Action -notin @('install-set','install','uninstall','repair-clean','rollback')) {
+        Write-ColorLine 'Use --expect-state with a file operation.' 'Red'; return 2
+    }
+    if ($opts.Action -eq 'install-set') {
+        # Validate the entire request before discovery, downloads or any writes.
+        $embedded = Load-EmbeddedCatalog
+        $opts.SelectedIds = @()
+        foreach ($id in $opts.Target.Split(',')) {
+            $spec = Find-CatalogModById $embedded $id.Trim()
+            if ($null -eq $spec -or $spec.install_type -in @('self_tool','discovered_remote') -or $spec.id -in $opts.SelectedIds) {
+                Write-ColorLine "[$id] Invalid or duplicate --install-set ID." 'Red'; return 2
+            }
+            $opts.SelectedIds += $spec.id
+        }
+    }
+    if ($opts.Action -eq 'snapshot' -and -not $opts.Online) { $opts.Offline = $true }
+    if ($opts.Action -in @('snapshot','status','diagnose','verify-files') -or ($opts.Action -and $opts.DryRun)) {
+        return (Invoke-InstallerAction $opts)
+    }
+
+    # Serialize writers across BAT and EXE copies in this Windows session. Load
+    # configuration and installed state only after acquiring the mutex.
+    $mutex = [Threading.Mutex]::new($false, 'Local\DirtTownModInstaller.5275590.Writer')
+    $owned = $false
+    try {
+        try { $owned = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $owned = $true }
+        if (-not $owned) {
+            Write-ColorLine (Pick-Lang $opts.LangOverride 'Другая копия установщика занята. Повторите позже.' 'Another installer is busy. Retry later.') 'Red'
+            return 1
+        }
+        return (Invoke-InstallerAction $opts)
+    } finally {
+        if ($owned) { $mutex.ReleaseMutex() }
+        $mutex.Dispose()
+    }
+}
+
+function Invoke-InstallerAction {
+    param($opts)
     $scriptPath = if (-not [string]::IsNullOrEmpty($env:DTINST_SELF)) { $env:DTINST_SELF } else { '' }
     $explicitPaths = ($opts.GameDirOverride -ne '' -and $opts.WsDirOverride -ne '' -and $opts.ProfDirOverride -ne '')
     $paths = Find-AutoDetectedPaths -ScriptPath $scriptPath -ExplicitPaths:$explicitPaths
@@ -4994,6 +5057,7 @@ function Invoke-Main {
 
     $lang = if ($opts.LangOverride -ne '') { $opts.LangOverride } elseif ($config.language -ne '') { $config.language } else { Get-DefaultLanguage }
 
+    if ($opts.Action -eq 'verify-files') { return (Invoke-VerifyInstalledFiles $paths $lang) }
     $bundleInfo = Find-LocalBundleInfo -ScriptPath $scriptPath -BundleDirOverride $opts.BundleDirOverride
     if ($opts.SourceOverride -eq 'bundle' -and -not $bundleInfo.Valid) {
         $bErr = if ($bundleInfo.Error -ne '') { " ($($bundleInfo.Error))" } else { '' }
@@ -5019,7 +5083,7 @@ function Invoke-Main {
     } else {
         $source = 'github'
     }
-    $backupSaves = if ($opts.NoSaveBackup) { $false } else { [bool]$config.backup_saves }
+    $backupSaves = $opts.BackupSaves -or (-not $opts.NoSaveBackup -and [bool]$config.backup_saves)
 
     $ctx = @{
         ScriptPath        = $scriptPath
@@ -5033,24 +5097,36 @@ function Invoke-Main {
         AllowForeign      = $opts.AllowForeign
         ForceLocalNative  = $opts.ForceLocalNative
         ForceBranch       = $opts.ForceBranch
+        StrictTarget      = $opts.StrictTarget
         SkipProcessCheck  = $opts.SkipProcessCheck
         Paths             = $paths
         Config            = $config
         Catalog           = $null
         State             = $null
         Acf               = $null
-        SteamDetails      = @{}
         GitHubReleases    = @{}
         Evals             = @()
     }
 
     if ($opts.Action -eq '') {
+        if (!$opts.ForceBranch) { $ctx.StrictTarget = $true }
         return (Start-InteractiveMenu -Ctx $ctx)
     }
 
-    [void](Invoke-RefreshAll -Ctx $ctx -Quiet)
+    [void](Invoke-RefreshAll -Ctx $ctx -Quiet -LocalOnly:($opts.Action -in @('diagnose','uninstall','repair-clean','rollback')))
 
+    if ($opts.ExpectedState) {
+        $checked = Get-LocalPlanState $ctx
+        if ($checked.Token -ne $opts.ExpectedState) {
+            Write-ColorLine (Pick-Lang $lang 'План устарел: изменены файлы, архив или папки. Обновите статус (F5) и проверьте выбор заново.' 'Stale plan: files, bundle or folders changed. Refresh (F5) and review the selection again.') 'Yellow'
+            return 1
+        }
+    }
     switch ($opts.Action) {
+        'snapshot' {
+            Write-InstallerSnapshot $ctx
+            return 0
+        }
         'status' {
             Show-StatusDashboard -Ctx $ctx
             return 0
@@ -5065,21 +5141,39 @@ function Invoke-Main {
             Write-ColorLine $r.Message $rc
             if ($r.Success) { return 0 } else { return 1 }
         }
-        'install' {
-            if ($opts.Target.Equals('all', [System.StringComparison]::OrdinalIgnoreCase)) {
+        { $_ -in @('install','install-set') } {
+            $isSet = $opts.Action -eq 'install-set'
+            if ($isSet -or $opts.Target.Equals('all', [System.StringComparison]::OrdinalIgnoreCase)) {
                 $anyFail = $false
                 $selected = @(Get-ManageableEvals $ctx)
+                if ($isSet) {
+                    $byId = @{}
+                    foreach ($ev in $selected) { $byId[$ev.Spec.id] = $ev }
+                    $selected = @(foreach ($id in $opts.SelectedIds) {
+                        if (-not $byId.ContainsKey($id)) { throw "[$id] Missing evaluation." }
+                        $byId[$id]
+                    })
+                }
+                foreach ($ev in $selected) {
+                    if ($ev.Status -eq 'ManagedBySteam' -and !$ctx.ForceLocalNative) { continue }
+                    if ($ev.HasForeignConflict -and ($ev.Spec.install_type -eq 'native_workshop_mod' -or !$ctx.AllowForeign)) {
+                        $reason = if ($ev.Warnings.Count) { $ev.Warnings -join ' ' } else { Pick-Lang $ctx.Lang 'Чужой файл. Установка набора остановлена до записи.' 'Foreign file. Batch stopped before writing.' }
+                        Write-ColorLine "[$($ev.Spec.id)] $reason" 'Red'; return 1
+                    }
+                    $targetError = Get-StrictTargetError $ctx $ev.Spec
+                    if ($targetError) { Write-ColorLine "[$($ev.Spec.id)] $targetError" 'Red'; return 1 }
+                }
                 if (-not (Test-BundleBatch $ctx $selected)) { return 1 }
                 foreach ($ev in $selected) {
                     if ($ev.Spec.install_type -eq 'native_workshop_mod' -and $ev.Status -eq 'ManagedBySteam' -and -not $ctx.ForceLocalNative) {
                         $mt = Pick-Lang $ctx.Lang $ev.Spec.name_ru $ev.Spec.name_en
-                        Write-ColorLine ("[$($ev.Spec.id)] " + (Pick-Lang $ctx.Lang "$mt уже подключён через Steam Workshop — пропущено." "$mt is already managed by Steam Workshop — skipped.")) 'DarkCyan'
+                        Write-ColorLine ("[$($ev.Spec.id)] " + (Pick-Lang $ctx.Lang "$mt — пропущено: старая копия Workshop. Сделайте копию личных правок, отключите прежнюю подписку и проверьте снова." "$mt skipped: legacy Workshop copy. Save personal edits outside mods, disable the old subscription and rescan.")) 'DarkCyan'
                         continue
                     }
                     $r = Invoke-InstallOrUpdateMod -Ctx $ctx -ModId $ev.Spec.id -Interactive $false
                     $rc = if ($r.Success) { 'Green' } else { 'Red' }
                     Write-ColorLine ("[$($ev.Spec.id)] " + $r.Message) $rc
-                    if (-not $r.Success) { $anyFail = $true; if ($ctx.Source -eq 'bundle') { break } }
+                    if (-not $r.Success) { $anyFail = $true; if ($isSet -or $ctx.Source -eq 'bundle') { break } }
                 }
                 if ($anyFail) { return 1 } else { return 0 }
             }

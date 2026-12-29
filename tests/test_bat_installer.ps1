@@ -1,5 +1,5 @@
 ﻿# ==============================================================================
-# Automated Test Suite for DirtTownModInstaller.bat (v2.3.0)
+# Automated Test Suite for DirtTownModInstaller.bat (v3.0.0)
 # Runs on Windows PowerShell 5.1+ AND PowerShell 7+
 # ==============================================================================
 
@@ -53,12 +53,12 @@ function Get-Sha256Hex {
 }
 
 function Invoke-BatCli {
-    param([string]$BatFile, [string[]]$Arguments, [string]$StdInText = $null)
+    param([string]$BatFile, [string[]]$Arguments, [string]$StdInText = $null, [string]$HostExe = '')
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $env:ComSpec
     $quotedArgs = New-Object System.Collections.Generic.List[string]
     foreach ($a in $Arguments) {
-        if ($a -match '[\s&()''%]') {
+        if ($a -match '[\s&()''%,]') {
             $quotedArgs.Add('"' + $a + '"')
         } else {
             $quotedArgs.Add($a)
@@ -76,6 +76,28 @@ function Invoke-BatCli {
     $psi.StandardOutputEncoding = $script:Utf8NoBom
     $psi.StandardErrorEncoding = $script:Utf8NoBom
     $psi.EnvironmentVariables['DTINST_LIBRARY_ONLY'] = '0'
+    if ($HostExe) {
+        # Simulate the EXE's library-mode entry point, including redirected UTF-8 streams.
+        $psi.FileName = 'powershell.exe'
+        $psi.EnvironmentVariables['DTINST_SELF'] = $HostExe
+        $psi.EnvironmentVariables['DTINST_LIBRARY_ONLY'] = '1'
+        $psi.EnvironmentVariables['TEST_BAT'] = $BatFile
+        $psi.EnvironmentVariables['TEST_ARGS'] = ConvertTo-Json -InputObject $Arguments -Compress
+        $runner = @'
+$ErrorActionPreference = 'Stop'
+$bat = [IO.File]::ReadAllText($env:TEST_BAT)
+. ([scriptblock]::Create($bat.Substring(1 + $bat.IndexOf([char]10 + '###DTINST_PS_BEGIN###'))))
+function Invoke-HttpTextRequest { throw 'Unexpected HTTP' }
+function Invoke-HttpDownloadFile { throw 'Unexpected download' }
+function Get-RunningGameProcesses { return 'DirtRadio.exe' }
+$code = Invoke-Main -CliArgs ([string[]](ConvertFrom-Json -InputObject $env:TEST_ARGS))
+if ($code -isnot [int]) { throw 'Expected one integer exit code' }
+exit $code
+'@
+        $psi.Arguments = '-NoProfile -NonInteractive -Command "' + $runner + '"'
+        $psi.RedirectStandardInput = $true
+        $StdInText = ''
+    }
 
     $proc = [System.Diagnostics.Process]::Start($psi)
     if ($null -ne $StdInText) {
@@ -104,7 +126,7 @@ function New-SandboxEnv {
     $steamApps = Join-Path $root 'Steam\steamapps'
     $gameDir   = Join-Path $steamApps 'common\Dirt Town'
     $wsDir     = Join-Path $steamApps 'workshop\content\5275590'
-    $profDir   = Join-Path $root 'AppData\Dirt Town\108367583'
+    $profDir   = Join-Path $root 'AppData\Dirt Town\900000001'
     $stateDir  = Join-Path $root 'State'
 
     foreach ($d in @($gameDir, $wsDir, (Join-Path $profDir 'saves'), (Join-Path $profDir 'player'), $stateDir)) {
@@ -122,6 +144,7 @@ function New-SandboxEnv {
 {
 	"appid"		"5275590"
 	"name"		"Dirt Town"
+	"installdir"		"Dirt Town"
 	"StateFlags"		"4"
 	"buildid"		"27700264"
 	"UserConfig"
@@ -410,7 +433,7 @@ try {
         $rHelp = Invoke-BatCli $trickyBat @('--help', '--lang', 'en')
         Assert-Equal 0 $rHelp.ExitCode ("--help failed from tricky path: " + $rHelp.Combined)
         Assert-True ($rHelp.StdOut -match 'mod_economy, dirt_radio, character_skins, fast_load, g350d_pack') 'Missing mod in help'
-        Assert-True ($rHelp.StdOut -match 'Dirt Town Mod Installer v2\.3\.0') 'Help must print v2.3.0 header'
+        Assert-True ($rHelp.StdOut -match 'Dirt Town Mod Installer v3\.0\.0 ') 'Help must print v3.0.0 header'
 
         $rStat = Invoke-BatCli $trickyBat @('--status', '--offline', '--lang', 'ru', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $trickyState)
         Assert-Equal 0 $rStat.ExitCode ("--status failed from tricky path: " + $rStat.Combined)
@@ -530,84 +553,23 @@ try {
     }
 
     # --------------------------------------------------------------------------
-    # Test 4: Local Workshop install (non-guide-only spec) + SHA256SUMS + protected configs + stale cache block
-    # --------------------------------------------------------------------------
-    Run-TestCase '4. Workshop install (non-guide-only) + SHA256SUMS + protected configs + stale cache downgrade block' {
-        $sb = New-SandboxEnv 't4_workshop' 'staging5'
-        $wsEco = Join-Path $sb.WsDir '3862247526'
-        Write-Utf8File (Join-Path $wsEco 'VERSION.dll') 'AUTHOR_V1_dirttown_mod_economy.log_BYTES'
-        Write-Utf8File (Join-Path $wsEco 'mod_shop_prices.toml') "a = 1`r`nb = 2`r`n"
-
-        # Protected user configs
-        $localCfg = Join-Path $sb.GameDir 'mod_shop_prices.local.toml'
-        $bakCfg   = Join-Path $sb.GameDir 'mod_shop_prices.toml.bak'
-        Write-Utf8File $localCfg 'custom_price = 9999'
-        Write-Utf8File $bakCfg   'backup_content = 1'
-        $localHash = Get-Sha256Hex $localCfg
-        $bakHash   = Get-Sha256Hex $bakCfg
-
-        $makeNonGuideCtx = {
-            $c = New-UnitCtx -Sandbox $sb -Source 'workshop' -Offline $true
-            $sp = Find-CatalogModById $c.Catalog 'mod_economy'
-            $sp.workshop_guide_only = $false
-            return $c
-        }
-
-        # First test tampered SHA256SUMS.txt -> must fail!
-        Write-Utf8File (Join-Path $wsEco 'SHA256SUMS.txt') "0000000000000000000000000000000000000000000000000000000000000000  VERSION.dll`n"
-        $rBad = Invoke-InstallOrUpdateMod -Ctx (& $makeNonGuideCtx) -ModId 'mod_economy' -Interactive $false
-        Assert-True (-not $rBad.Success) 'Tampered SHA256SUMS.txt must abort install'
-        Assert-True (-not [System.IO.File]::Exists((Join-Path $sb.GameDir 'VERSION.dll'))) 'Failed SHA256 check must not write files'
-
-        # Valid SHA256SUMS.txt (with LF-normalized hash for text config!)
-        $hDll = Get-Sha256Hex (Join-Path $wsEco 'VERSION.dll')
-        $hTomlLf = Get-FileSha256NormalizedLf (Join-Path $wsEco 'mod_shop_prices.toml')
-        Write-Utf8File (Join-Path $wsEco 'SHA256SUMS.txt') "$hDll  VERSION.dll`n$hTomlLf  mod_shop_prices.toml`n"
-
-        $acfText = @"
-"AppWorkshop"
-{
-	"appid"		"5275590"
-	"WorkshopItemsInstalled"
-	{
-		"3862247526"
-		{
-			"size"		"1000"
-			"timeupdated"		"1700000000"
-			"manifest"		"111"
-		}
-	}
-	"WorkshopItemDetails"
-	{
-		"3862247526"
-		{
-			"timeupdated"		"1700000000"
-			"latest_timeupdated"		"1799000000"
-		}
-	}
-}
-"@
-        Write-Utf8File $sb.WsAcf $acfText
-
-        $rOk = Invoke-InstallOrUpdateMod -Ctx (& $makeNonGuideCtx) -ModId 'mod_economy' -Interactive $false
-        Assert-True $rOk.Success ("Valid Workshop install failed: " + $rOk.Message)
-        Assert-Equal $hDll (Get-Sha256Hex (Join-Path $sb.GameDir 'VERSION.dll')) 'Installed VERSION.dll must match SHA256'
-        Assert-Equal $localHash (Get-Sha256Hex $localCfg) 'mod_shop_prices.local.toml must be preserved'
-        Assert-Equal $bakHash (Get-Sha256Hex $bakCfg) 'mod_shop_prices.toml.bak must be preserved'
-
-        # Simulate newer version already installed in game (e.g. from GitHub) while Workshop cache stays stale (1700000000)
-        Write-Utf8File (Join-Path $sb.GameDir 'VERSION.dll') 'AUTHOR_V2_NEWER_GITHUB_dirttown_mod_economy.log_BYTES'
-        $v2Hash = Get-Sha256Hex (Join-Path $sb.GameDir 'VERSION.dll')
-        $state = Load-InstalledState $sb.StateDir
-        $state.mods['mod_economy'].source = 'github'
-        $state.mods['mod_economy'].source_time_updated = 1800000000
-        $state.mods['mod_economy'].files['VERSION.dll'].sha256 = $v2Hash
-        Save-InstalledState $sb.StateDir $state
-
-        $rStale = Invoke-InstallOrUpdateMod -Ctx (& $makeNonGuideCtx) -ModId 'mod_economy' -Interactive $false
-        Assert-True ($rStale.Success -and $rStale.Skipped) 'Stale Workshop downgrade skip should succeed cleanly (skipped)'
-        Assert-True ($rStale.Message -match 'Downgrade blocked') 'Output must explain stale Workshop downgrade was blocked'
-        Assert-Equal $v2Hash (Get-Sha256Hex (Join-Path $sb.GameDir 'VERSION.dll')) 'Newer VERSION.dll MUST NOT be downgraded by stale Workshop cache'
+    # Retired Workshop installations must not be used as an update source.
+    Run-TestCase '4. Legacy source fails closed; an old configuration migrates to GitHub without installing' {
+        $sb = New-SandboxEnv 'oldCfg'
+        $cfg = Join-Path $sb.StateDir 'config.json'
+        Write-Utf8File $cfg '{"source":"workshop","backup_saves":false,"language":"ru"}'
+        $old = Get-Sha256Hex $cfg
+        Write-Utf8File (Join-Path $sb.WsDir '3862247526\VERSION.dll') 'do not install'
+        Write-Utf8File (Join-Path $sb.WsDir '3862247526\mod_shop_prices.toml') 'do not install'
+        $cli = @('--game-dir',$sb.GameDir,'--workshop-dir',$sb.WsDir,'--profile-dir',$sb.ProfDir,'--state-dir',$sb.StateDir,'--offline')
+        $r = Invoke-BatCli $script:BatPath ($cli+'--snapshot')
+        Assert-Equal 0 $r.ExitCode $r.Combined
+        $snapshot = ConvertFrom-Json $r.StdOut
+        Assert-True ($snapshot.source -eq 'github' -and !$snapshot.backupSaves -and $snapshot.language -eq 'ru') 'Saved Workshop setting must not override GitHub'
+        Assert-Equal $old (Get-Sha256Hex $cfg) 'Inspection changed user config'
+        $r = Invoke-BatCli $script:BatPath ($cli+@('--source','workshop','--install','mod_economy'))
+        Assert-True ($r.ExitCode -eq 2 -and $r.StdOut.Contains('--source github') -and !(Test-Path (Join-Path $sb.GameDir 'VERSION.dll'))) 'No silent source switch or local install'
+        Assert-True ($psPayload -notmatch 'steamcommunity\.com|api\.steampowered\.com|DirtTownModPack/releases') 'Retired online route still referenced'
     }
 
     # --------------------------------------------------------------------------
@@ -707,9 +669,9 @@ try {
 "@
         Write-Utf8File $sb.WsAcf $acfText
 
-        # Workshop source skips safely without copying
+        # An explicit request for the retired source is rejected before any file or network operation.
         $rWs = Invoke-BatCli $script:BatPath @('--install', 'g350d_pack', '--source', 'workshop', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
-        Assert-Equal 0 $rWs.ExitCode 'g350d_pack workshop install should skip cleanly'
+        Assert-Equal 2 $rWs.ExitCode 'Workshop no longer supplies updates'
         Assert-True (-not [System.IO.Directory]::Exists((Join-Path $sb.ProfDir 'mods\dq_g350d_45'))) 'Must NOT create local mods\dq_g350d_45'
 
         # GitHub source MUST BLOCK without --force-local-native!
@@ -887,32 +849,24 @@ try {
     }
 
     # --------------------------------------------------------------------------
-    # Test 10: Strictly Author-Only Steam API JSON filter + catalog.json parity
-    # --------------------------------------------------------------------------
-    Run-TestCase '10. Strictly author-only Steam API filter (76561198068633311 + 5275590) & catalog.json parity' {
-        $payload = @'
-{
-  "response": {
-    "result": 1,
-    "publishedfiledetails": [
-      { "publishedfileid": "3862247526", "result": 1, "creator": "76561198068633311", "consumer_app_id": 5275590, "title": "Mod Economy", "time_updated": 1798000001 },
-      { "publishedfileid": "3862873969", "result": 1, "creator": "76561198068633311", "consumer_app_id": "5275590", "title": "Character Skins", "time_updated": 1798000002 },
-      { "publishedfileid": "9999999991", "result": 1, "creator": "76561198000000000", "consumer_app_id": 5275590, "title": "Foreign Dirt Town Mod", "time_updated": 1798000003 },
-      { "publishedfileid": "3827367565", "result": 1, "creator": "76561198068633311", "consumer_app_id": 108600, "title": "Project Zomboid Mod", "time_updated": 1798000004 },
-      { "publishedfileid": "3862873015", "result": 9, "creator": "76561198068633311", "consumer_app_id": 5275590, "title": "Deleted Item" }
-    ]
-  }
-}
-'@
-        $filtered = @(Parse-AndFilterSteamDetailsJson -JsonText $payload -RequiredCreatorSteamId64 '76561198068633311' -RequiredAppId 5275590)
-        Assert-Equal 2 $filtered.Count 'Exactly 2 valid author Dirt Town items must pass filter'
-        $ids = @($filtered | ForEach-Object { $_.PublishedFileId })
-        Assert-True ($ids -contains '3862247526') '3862247526 must be accepted'
-        Assert-True ($ids -contains '3862873969') '3862873969 (string appid) must be accepted'
-        Assert-True (-not ($ids -contains '9999999991')) 'Foreign creator must be rejected'
-        Assert-True (-not ($ids -contains '3827367565')) 'Wrong AppID (108600) must be rejected'
-        Assert-True (-not ($ids -contains '3862873015')) 'Deleted item (result != 1) must be rejected'
-
+    # Installed metadata comes from the embedded catalog only.
+    Run-TestCase '10. Project IDs, catalog parity and independent GitHub release channels' {
+        $cat = Load-EmbeddedCatalog
+        $tags = @{mod_economy='v1.3.0';character_skins='v1.3.0';fast_load='v1.1.0';dirt_radio='v0.5.0-preview.1';g350d_pack='v1.4.0'}
+        Assert-Equal '76561198068633311' $cat.AuthorSteamId64 'Author changed'
+        Assert-Equal 5275590 $cat.AppId 'AppID changed'
+        foreach ($key in $tags.Keys) {
+            $spec=Find-CatalogModById $cat $key
+            Assert-Equal $tags[$key] $spec.verified_tag $key
+            Assert-True ($spec.github_repo -match '^druidqwerty/DirtTown[A-Za-z0-9]+$') $spec.github_repo
+            Assert-Equal ($key -eq 'dirt_radio') $spec.allow_prerelease $key
+            $api='[{"tag_name":"draft","draft":true},{"tag_name":"preview","prerelease":true},{"tag_name":"stable"}]'
+            $want=if($key -eq 'dirt_radio'){'preview'}else{'stable'}
+            Assert-Equal $want (Parse-GitHubReleasesJson $api $spec.allow_prerelease).TagName 'Release selection'
+        }
+        Assert-Equal 11 (Find-CatalogModById $cat 'g350d_pack').verified_revision 'Vehicle revision'
+        Assert-Equal 'DirtRadio.exe,WINMM.dll' ((Find-CatalogModById $cat 'dirt_radio').files -join ',') 'Companion must precede loader'
+        Assert-True ((Find-CatalogModById $cat 'character_skins').name_ru.Contains('48')) 'Wrong wardrobe count'
         # Verify catalog.json parity with embedded catalog
         $diskCatalogText = [System.IO.File]::ReadAllText((Join-Path $script:RepoRoot 'catalog.json'), $script:Utf8NoBom)
         Assert-Equal ($diskCatalogText.Trim() -replace "`r",'') ($script:EmbeddedCatalogJson.Trim() -replace "`r",'') 'Embedded and external catalogs must match in full'
@@ -1099,20 +1053,13 @@ try {
 "@
         Write-Utf8File $sb.WsAcf $acfText
 
-        # 13a. CLI --install all --source workshop -> reports guide-only for 4 DLL mods (no Missing required file), skips g350d_pack cleanly
-        $rAllWs = Invoke-BatCli $script:BatPath @('--install', 'all', '--source', 'workshop', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
-        Assert-True ($rAllWs.ExitCode -ne 0) '--install all --source workshop must report failure for guide-only DLL mods'
-        Assert-True ($rAllWs.StdOut -match '\[mod_economy\].*text-only guide') 'mod_economy must explain guide-only Workshop'
-        Assert-True ($rAllWs.StdOut -match '\[dirt_radio\].*text-only guide') 'dirt_radio must explain guide-only Workshop'
-        Assert-True ($rAllWs.StdOut -match '\[character_skins\].*text-only guide') 'character_skins must explain guide-only Workshop'
-        Assert-True ($rAllWs.StdOut -match '\[fast_load\].*text-only guide') 'fast_load must explain guide-only Workshop'
-        Assert-True (-not ($rAllWs.StdOut -match 'Missing required file')) 'Must NOT emit Missing required file for guide-only mods'
-        Assert-True ($rAllWs.StdOut -match '\[g350d_pack\].*already managed by Steam Workshop') 'g350d_pack must be skipped with clear note'
-        Assert-True (-not [System.IO.Directory]::Exists((Join-Path $sb.ProfDir 'mods\dq_g350d_45'))) 'Batch install must NOT create duplicate mods\dq_g350d_45'
+        $rAllWs = Invoke-BatCli $script:BatPath @('--install','all','--source','workshop','--offline','--lang','en','--skip-process-check','--game-dir',$sb.GameDir,'--workshop-dir',$sb.WsDir,'--profile-dir',$sb.ProfDir,'--state-dir',$sb.StateDir)
+        Assert-True ($rAllWs.ExitCode -eq 2 -and $rAllWs.StdOut.Contains('--source github')) 'Explicit legacy source must fail clearly'
+        Assert-True (!(Test-Path (Join-Path $sb.StateDir 'backups'))) 'No legacy write'
 
         # 13b. CLI --install all --source github -> g350d_pack is skipped (NOT DuplicateBlocked!), while explicit single --install g350d_pack still blocks
         $rAllGh = Invoke-BatCli $script:BatPath @('--install', 'all', '--source', 'github', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
-        Assert-True ($rAllGh.StdOut -match '\[g350d_pack\].*already managed by Steam Workshop') '--install all under github source must skip g350d_pack cleanly'
+        Assert-True ($rAllGh.StdOut -match '\[g350d_pack\].*skipped: legacy Workshop copy') '--install all under github source must skip g350d_pack cleanly'
         Assert-True (-not ($rAllGh.StdOut -match '\[g350d_pack\].*BLOCKED')) '--install all must NOT emit DuplicateBlocked for g350d_pack'
 
         $rSingleGh = Invoke-BatCli $script:BatPath @('--install', 'g350d_pack', '--source', 'github', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
@@ -1121,7 +1068,7 @@ try {
         # 13c. Interactive [1] -> [A] -> y under github source skips g350d_pack cleanly without prompting/erroring on it
         $rMenuAll = Invoke-BatCli $script:BatPath @('--source', 'github', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir) -StdInText "1`nA`ny`n0`n"
         Assert-Equal 0 $rMenuAll.ExitCode ("Interactive [1]->[A] must exit 0: " + $rMenuAll.Combined)
-        Assert-True ($rMenuAll.StdOut -match '\[g350d_pack\].*already managed by Steam Workshop') 'Interactive [1]->[A] must skip Steam-subscribed g350d_pack cleanly'
+        Assert-True ($rMenuAll.StdOut -match '\[g350d_pack\].*skipped: legacy Workshop copy') 'Interactive [1]->[A] must skip Steam-subscribed g350d_pack cleanly'
         Assert-True (-not ($rMenuAll.Combined -match '\[FATAL\]')) 'Interactive [1]->[A] must never crash with [FATAL]'
     }
 
@@ -1139,9 +1086,9 @@ try {
     }
 
     # --------------------------------------------------------------------------
-    # Test 16: Guide-only Steam Workshop compatibility (v2.0.1)
+    # Test 16: local legacy metadata compatibility
     # --------------------------------------------------------------------------
-    Run-TestCase '16. Guide-only Steam Workshop (catalog flags, legacy merge, status, CLI & interactive guard)' {
+    Run-TestCase '16. Legacy Workshop entries, on-disk copies, catalog parity and migration hints' {
         # 16a. Catalog flags parity between catalog.json and embedded catalog
         $diskCatalogText = [System.IO.File]::ReadAllText((Join-Path $script:RepoRoot 'catalog.json'), $script:Utf8NoBom)
         Assert-Equal ($diskCatalogText.Trim() -replace "`r",'') ($script:EmbeddedCatalogJson.Trim() -replace "`r",'') 'Embedded and external catalogs must match in full'
@@ -1174,79 +1121,54 @@ try {
         Assert-Equal $false ([bool](Find-CatalogModById $mergeCat 'legacy_mod').workshop_guide_only) 'Missing workshop_guide_only on new mod must default to $false'
         Assert-Equal $true  ([bool](Find-CatalogModById $mergeCat 'explicit_guide').workshop_guide_only) 'Explicit workshop_guide_only=true must be preserved'
 
-        # 16c. Guide-only Workshop folder (README.txt only, no VERSION.dll) with stale ACF timestamps
-        $sb = New-SandboxEnv 't16_guide_only' 'staging5'
-        $wsEco = Join-Path $sb.WsDir '3862247526'
-        Write-Utf8File (Join-Path $wsEco 'README.txt') "Guide-only Steam Workshop item. Download from GitHub Releases.`n"
-        $acfText = @"
-"AppWorkshop"
-{
-	"appid"		"5275590"
-	"WorkshopItemsInstalled"
-	{
-		"3862247526"
-		{
-			"size"		"120"
-			"timeupdated"		"1700000000"
-			"manifest"		"123"
-		}
-	}
-	"WorkshopItemDetails"
-	{
-		"3862247526"
-		{
-			"timeupdated"		"1700000000"
-			"latest_timeupdated"		"1799000000"
-		}
-	}
-}
-"@
-        Write-Utf8File $sb.WsAcf $acfText
+        # A stale subscription record without files must not block the native release.
+        $sb=New-SandboxEnv 'oldWorkshop'
+        Write-Utf8File $sb.WsAcf '"AppWorkshop" { "appid" "5275590" "WorkshopItemDetails" { "3862313240" { "manifest" "99" } } }'
+        $ctx=New-UnitCtx $sb 'github' -Offline $true
+        $spec=Find-CatalogModById $ctx.Catalog 'g350d_pack'
+        $record=Invoke-EvaluateSingleMod $ctx $spec
+        Assert-True ($record.WorkshopInAcf -and !$record.InstalledInGame -and $record.Warnings.Count -eq 1) 'Stale ACF is informative, not a subscription'
+        Write-Utf8File (Join-Path $sb.ProfDir 'workshop-mods\3862313240\mod.toml') 'legacy'
+        $cache=Invoke-EvaluateSingleMod $ctx $spec
+        Assert-True ($cache.Status -eq 'ManagedBySteam' -and !$cache.LocalDuplicateWarning) 'Detect an actual profile Workshop copy'
+        Write-Utf8File (Join-Path $sb.ProfDir 'mods\dq_g350d_45\mod.toml') 'hand edited'
+        $two=Invoke-EvaluateSingleMod $ctx $spec
+        Assert-True ($two.LocalDuplicateWarning -and $two.Status -eq 'ManagedBySteam') 'Duplicate ignored'
+        Write-Utf8File (Join-Path $sb.WsDir '3862313240\mod.toml') 'workshop'
+        $both = Invoke-EvaluateSingleMod $ctx $spec
+        Assert-True ($both.LegacyPaths.Count -eq 2 -and $both.LocalDuplicateWarning) 'Do not ignore the profile cache or Steam content copy'
+        $deny = Invoke-UninstallMod $ctx $spec.id
+        Assert-True (!$deny.Success -and $deny.ForeignBlocked) 'Uninstall would delete an ambiguous local copy'
+        Assert-Equal 'hand edited' ([IO.File]::ReadAllText((Join-Path $sb.ProfDir 'mods\dq_g350d_45\mod.toml'))) 'Uninstall changed local files'
+        $cli=@('--game-dir',$sb.GameDir,'--workshop-dir',$sb.WsDir,'--profile-dir',$sb.ProfDir,'--state-dir',$sb.StateDir,'--offline')
+        foreach($language in 'ru','en') {
+            $r=Invoke-BatCli $script:BatPath ($cli+@('--lang',$language,'--source','workshop','--install','character_skins'))
+            Assert-True ($r.ExitCode -eq 2 -and $r.StdOut.Contains('--source github') -and !$r.StdOut.Contains('Missing required file')) $r.Combined
+        }
+    }
 
-        # Installed mod_economy in game dir -> must stay 'Установлен (актуален)' & show 'WS 3862247526 (гайд)', never stale
-        Write-Utf8File (Join-Path $sb.GameDir 'VERSION.dll') 'ECO_v1_dirttown_mod_economy.log_BYTES'
-        Write-Utf8File (Join-Path $sb.GameDir 'mod_shop_prices.toml') "a = 1`n"
-
-        $rStatRu = Invoke-BatCli $script:BatPath @('--status', '--offline', '--lang', 'ru', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
-        Assert-Equal 0 $rStatRu.ExitCode ("--status --lang ru failed: " + $rStatRu.Combined)
-        Assert-True ($rStatRu.StdOut -match 'WS 3862247526 \(гайд\)') ("Expected 'WS 3862247526 (гайд)' in status output: " + $rStatRu.StdOut)
-        Assert-True ($rStatRu.StdOut -match '\[mod_economy\][\s\S]{0,160}Установлен \(актуален\)') ("mod_economy must remain 'Установлен (актуален)': " + $rStatRu.StdOut)
-
-        $rStatRuWs = Invoke-BatCli $script:BatPath @('--status', '--offline', '--source', 'workshop', '--lang', 'ru', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
-        Assert-Equal 0 $rStatRuWs.ExitCode '--status --source workshop --lang ru failed'
-        Assert-True ($rStatRuWs.StdOut -match 'WS 3862247526 \(гайд\)') 'Workshop-source status must show (гайд)'
-        Assert-True ($rStatRuWs.StdOut -match '\[mod_economy\][\s\S]{0,160}Установлен \(актуален\)') 'Workshop-source status must keep Установлен (актуален)'
-
-        # Unit check: WorkshopStale must be $false, AvailableVersionLabel prefers GH <TagName> even when Source='workshop'
-        $ctxEval = New-UnitCtx -Sandbox $sb -Source 'workshop' -Lang 'ru' -Offline $true
-        $ctxEval.GitHubReleases['mod_economy'] = @{ Found = $true; TagName = 'v1.9.9'; ZipDownloadUrl = 'https://example.invalid/eco.zip'; Sha256Sums = @{} }
-        $evEco = Invoke-EvaluateSingleMod $ctxEval (Find-CatalogModById $ctxEval.Catalog 'mod_economy')
-        Assert-True (-not $evEco.WorkshopStale) 'Guide-only mod must NEVER set WorkshopStale'
-        Assert-Equal 'WS 3862247526 (гайд)' $evEco.WorkshopLabel 'WorkshopLabel must show (гайд)'
-        Assert-Equal 'GH v1.9.9' $evEco.AvailableVersionLabel 'AvailableVersionLabel must prefer GH tag even under workshop source'
-
-        # 16d. Not installed -> warning in status, crystal-clear CLI error (no Missing required file), clean interactive cancel
-        [System.IO.File]::Delete((Join-Path $sb.GameDir 'VERSION.dll'))
-        [System.IO.File]::Delete((Join-Path $sb.GameDir 'mod_shop_prices.toml'))
-
-        $rMissStat = Invoke-BatCli $script:BatPath @('--status', '--offline', '--source', 'workshop', '--lang', 'ru', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
-        Assert-Equal 0 $rMissStat.ExitCode 'Status for missing guide-only mod should exit 0'
-        Assert-True ($rMissStat.StdOut -match 'текстовый гайд' -and $rMissStat.StdOut -match 'GitHub Releases') 'Status must warn that guide-only mod installs from GitHub Releases'
-
-        $rInstRu = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'workshop', '--offline', '--lang', 'ru', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
-        Assert-True ($rInstRu.ExitCode -ne 0) 'Guide-only Workshop CLI install (ru) must return non-zero'
-        Assert-True ($rInstRu.StdOut -match 'текстовый гайд' -and $rInstRu.StdOut -match '--source github') ("Expected RU guide-only message, got: " + $rInstRu.StdOut)
-        Assert-True (-not ($rInstRu.StdOut -match 'отсутствует обязательный файл|Missing required file')) 'Must NOT emit Missing required file error'
-
-        $rInstEn = Invoke-BatCli $script:BatPath @('--install', 'mod_economy', '--source', 'workshop', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
-        Assert-True ($rInstEn.ExitCode -ne 0) 'Guide-only Workshop CLI install (en) must return non-zero'
-        Assert-True ($rInstEn.StdOut -match 'text-only guide' -and $rInstEn.StdOut -match '--source github') ("Expected EN guide-only message, got: " + $rInstEn.StdOut)
-        Assert-True (-not ($rInstEn.StdOut -match 'Missing required file')) 'Must NOT emit Missing required file error (en)'
-
-        $rInt = Invoke-BatCli $script:BatPath @('--source', 'workshop', '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir) -StdInText "1`n1`nn`n0`n"
-        Assert-Equal 0 $rInt.ExitCode ("Interactive guide-only cancel must exit 0: " + $rInt.Combined)
-        Assert-True ($rInt.StdOut -match 'text-only guide' -and $rInt.StdOut -match 'GitHub Releases') 'Interactive guide-only prompt must explain GitHub Releases'
-        Assert-True (-not ($rInt.Combined -match '\[FATAL\]')) 'Interactive guide-only cancel must never hit [FATAL]'
+    Run-TestCase '15. A new DLL alone cannot mark old prices, skins or radio as current' {
+        $sb = New-SandboxEnv 'mixed'
+        $ctx = New-UnitCtx $sb 'github' -Offline $true
+        foreach ($mid in 'mod_economy','character_skins','dirt_radio') {
+            $spec = Find-CatalogModById $ctx.Catalog $mid
+            $dll = @($spec.files | Where-Object { $_ -like '*.dll' })[0]
+            $side = if ($mid -eq 'dirt_radio') { 'DirtRadio.exe' } else { $spec.text_config_files[0] }
+            $dest = Join-RelPath $sb.GameDir $dll
+            Write-Utf8File $dest ('new loader ' + $spec.binary_markers[$dll][0])
+            Write-Utf8File (Join-RelPath $sb.GameDir $side) 'old DirtTownRadio'
+            $expected = @{}; $expected[$dll]=Get-Sha256Hex $dest; $expected[$side]='b'*64
+            $spec.verified_files=$expected
+            $ctx.GitHubReleases[$mid]=@{Found=$true;TagName=$spec.verified_tag;ZipDownloadUrl='fake';Sha256Sums=$expected}
+            $m=Invoke-EvaluateSingleMod $ctx $spec
+            Assert-True ($m.Status -eq 'UpdateAvailable' -and $m.IncompleteSet -and $m.Warnings.Count) "Unchecked partial install: $mid"
+            Assert-True ($m.InGameVersionLabel -ne $spec.verified_tag) 'False current version'
+            if ($mid -eq 'character_skins') {
+                $expected[$side]=Get-Sha256Hex (Join-RelPath $sb.GameDir $side)
+                Write-Utf8File (Join-Path $sb.GameDir 'character_skins\gear_01.skin') 'single mesh'
+                Assert-True (Invoke-EvaluateSingleMod $ctx $spec).IncompleteSet 'Missing 48-outfit resources'
+            }
+        }
     }
 
     # --------------------------------------------------------------------------
@@ -1316,7 +1238,7 @@ try {
         Assert-True ($rPost.StdOut -match '\[fast_load\][\s\S]{0,160}Installed \(up to date\)') 'fast_load must be Installed (up to date)'
         Assert-True ($rPost.StdOut -match '\[g350d_pack\][\s\S]{0,160}Installed locally') 'g350d_pack must be Installed locally'
 
-        # Cycle [5] in interactive menu: bundle -> github -> workshop -> bundle; config.json must NEVER save 'bundle'
+        # Cycle [5] in interactive menu: bundle -> github -> bundle -> github; config.json must NEVER save 'bundle'
         $rCyc = Invoke-BatCli $sibBat @('--offline', '--lang', 'en', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir) -StdInText "5`n5`n5`n0`n"
         Assert-Equal 0 $rCyc.ExitCode ("Interactive [5] bundle cycle failed: " + $rCyc.Combined)
         Assert-True (-not ($rCyc.Combined -match '\[FATAL\]')) 'Interactive [5] cycle must not crash'
@@ -1375,7 +1297,7 @@ try {
         # 18a. --install all --bundle-dir <dir> installs 4 DLL mods and cleanly skips g350d_pack
         $rAll = Invoke-BatCli $script:BatPath @('--install', 'all', '--bundle-dir', $bDir, '--offline', '--lang', 'en', '--skip-process-check', '--game-dir', $sb.GameDir, '--workshop-dir', $sb.WsDir, '--profile-dir', $sb.ProfDir, '--state-dir', $sb.StateDir)
         Assert-Equal 0 $rAll.ExitCode ("Bundle --install all with subscribed g350d_pack failed: " + $rAll.Combined)
-        Assert-True ($rAll.StdOut -match '\[g350d_pack\].*already managed by Steam Workshop') 'g350d_pack must be skipped cleanly in batch bundle install'
+        Assert-True ($rAll.StdOut -match '\[g350d_pack\].*skipped: legacy Workshop copy') 'g350d_pack must be skipped cleanly in batch bundle install'
         Assert-True ([System.IO.File]::Exists((Join-Path $sb.GameDir 'VERSION.dll'))) 'VERSION.dll must be installed'
         Assert-True ([System.IO.File]::Exists((Join-Path $sb.GameDir 'WINMM.dll'))) 'WINMM.dll must be installed'
         Assert-True ([System.IO.File]::Exists((Join-Path $sb.GameDir 'dxgi.dll'))) 'dxgi.dll must be installed'
@@ -1606,12 +1528,12 @@ try {
         $ctx.BundleDirOverride = $pack.Dir
         $dll = Join-Path $sb.GameDir 'WINMM.dll'
         $exe = Join-Path $sb.GameDir 'DirtRadio.exe'
-        Write-Utf8File $exe 'old DirtTownRadio'
-        $lock = [IO.File]::Open($exe,'Open','Read','Read')
+        Write-Utf8File $dll 'old radio_native.log'
+        $lock = [IO.File]::Open($dll,'Open','Read','Read')
         try { $r = Invoke-InstallOrUpdateMod $ctx 'dirt_radio' } finally { $lock.Dispose() }
         Assert-True (-not $r.Success -and $r.Message -match 'Rollback completed') $r.Message
-        Assert-True (-not [IO.File]::Exists($dll)) 'Partial WINMM.dll remained'
-        Assert-Equal 'old DirtTownRadio' ([IO.File]::ReadAllText($exe)) 'Changed locked executable'
+        Assert-True (-not [IO.File]::Exists($exe)) 'Partial DirtRadio.exe remained'
+        Assert-Equal 'old radio_native.log' ([IO.File]::ReadAllText($dll)) 'Changed locked loader'
         Assert-Equal '' (Find-AutoDetectedPaths -ExplicitPaths).GameDir 'Must not access real Steam'
     }
 
@@ -1693,8 +1615,9 @@ try {
         Assert-True (-not [IO.File]::Exists((Join-Path $sb.GameDir 'WinPixEventRuntime.dll'))) 'Legacy restore failed'
     }
 
-    Run-TestCase '29. G 350 d v1.3.1 -> v1.3.2: retire only the owned original WAV and restore it on rollback' {
-        $sb = New-SandboxEnv 't29_g350'
+    foreach ($targetTag in 'v1.3.2','v1.4.0') {
+    Run-TestCase "29. G 350 d v1.3.1 -> ${targetTag}: retire only the owned original WAV and restore it on rollback" {
+        $sb = New-SandboxEnv ('t29_g350_'+$targetTag)
         $prefix = 'mods/dq_g350d_45/'
         $wav = 'g350d_park.wav'
         $names = @(
@@ -1712,7 +1635,7 @@ try {
         $prevHash = $script:G350ParkHash
         try {
             # Real inventories, synthetic bytes: only the test sound hash differs from the release.
-            foreach ($tag in @('v1.3.1','v1.3.2')) {
+            foreach ($tag in @('v1.3.1',$targetTag)) {
                 $bundle = New-TestBundle (Join-Path $sb.Root $tag)
                 $root = Join-Path $bundle.Dir 'UserModsFolder\dq_g350d_45'
                 $mod = $bundle.Manifest.mods.g350d_pack
@@ -1769,6 +1692,170 @@ try {
             Assert-Equal $script:G350ParkHash (Get-Sha256Hex $target) 'Old sound not restored'
             Assert-Equal 'leave this alone' ([IO.File]::ReadAllText($extra)) 'Foreign file changed'
         } finally { $script:G350ParkHash = $prevHash }
+    }
+    }
+
+    Run-TestCase 'Glass: redirected Windows PowerShell snapshot, UTF-8, arrays, offline precedence and RU/EN help' {
+        $sb = New-SandboxEnv 'Снимок & проверка'
+        $cli = @('--game-dir',$sb.GameDir,'--workshop-dir',$sb.WsDir,'--profile-dir',$sb.ProfDir,'--state-dir',$sb.StateDir)
+        $exe = Join-Path $sb.Root 'Glass.exe'
+        foreach ($lang in 'ru','en') {
+            $help = Invoke-BatCli $script:BatPath @('--help','--lang',$lang)
+            foreach ($flag in '--snapshot','--online','--install-set','--strict-target','--backup-saves') { Assert-True ($help.StdOut.Contains($flag)) $flag }
+        }
+        foreach ($mode in 'default','offline','bundle') {
+            $cmd = $cli + @('--snapshot','--lang','ru')
+            if ($mode -eq 'offline') { $cmd += @('--offline','--online') }
+            if ($mode -eq 'bundle') { $null = New-TestBundle $sb.Root; $cmd += '--online' }
+            $r = Invoke-BatCli $script:BatPath $cmd -HostExe $exe
+            Assert-Equal 0 $r.ExitCode $r.Combined
+            Assert-True ($r.StdOut -cmatch '\A\{[^\r\n]*\}\r?\n?\z') 'Expected one compact JSON line'
+            $s = ConvertFrom-Json -InputObject $r.StdOut
+            Assert-Equal 1 $s.schema 'schema'; Assert-Equal '3.0.0' $s.version 'version'
+            Assert-Equal $sb.GameDir $s.gameDir 'UTF-8 path'; Assert-Equal 'ru' $s.language 'language'
+            Assert-True ($s.gameValid -and $s.hasDataPack -and $s.profileValid -and $s.workshopValid -and $s.branchOk -and -not $s.pendingSwitch) 'target'
+            Assert-True ($s.buildId -is [string] -and $s.buildId -eq '27700264') 'buildId'
+            Assert-True ($s.running -is [array] -and $s.running.Count -eq 1 -and $s.running[0] -eq 'DirtRadio.exe') 'running array'
+            Assert-True ($s.backups -is [array] -and $s.backups.Count -eq 0) 'empty backups array'
+            Assert-Equal 'mod_economy,dirt_radio,character_skins,fast_load,g350d_pack' ($s.mods.id -join ',') 'manageable only'
+            foreach ($m in $s.mods) { Assert-True ($m.warnings -is [array] -and $m.installed -is [bool] -and $m.status -is [string]) $m.id }
+            if ($mode -eq 'bundle') {
+                Assert-True ($s.source -eq 'bundle' -and $s.mods[0].inBundle -and $s.mods[0].available -eq 'Pack v1.3.0') 'sibling bundle'
+            } else {
+                Assert-True ($s.source -eq 'github' -and $s.mods[0].available -eq '-') 'No fictitious remote version'
+            }
+        }
+    }
+
+    Run-TestCase 'Glass: explicit online snapshot with mocked release transport; no sockets' {
+        $sb = New-SandboxEnv 'glass_online_stub'
+        $tag = 'v9.3.1-' + ('long' * 40)
+        function Invoke-HttpTextRequest {
+            param([uri]$Url)
+            if ($Url.Host -notin @('api.github.com','raw.githubusercontent.com','github.com')) {throw "Unexpected network route $Url"}
+            if ($Url.Host -eq 'api.github.com') {
+                return @{StatusCode=200; Error=''; Body=('[{"tag_name":"' + $tag + '"}]')}
+            }
+            return @{StatusCode=404; Error='fixture'; Body=''}
+        }
+        function Invoke-HttpDownloadFile { throw 'Unexpected download' }
+        $cli = @('--online','--snapshot','--source','github','--game-dir',$sb.GameDir,'--workshop-dir',$sb.WsDir,'--profile-dir',$sb.ProfDir,'--state-dir',$sb.StateDir)
+        $result = @(Invoke-Main -CliArgs $cli 6>&1)
+        Assert-Equal 2 $result.Count 'JSON and exit code only'
+        Assert-Equal 0 $result[1] 'exit code'
+        $s = ConvertFrom-Json -InputObject ([string]$result[0])
+        Assert-Equal "GH $tag" $s.mods[0].available 'Release label must not be truncated'
+    }
+
+    Run-TestCase 'Glass: ordered install-set validates every ID, dry-run, bundle preflight, backups and stop on error' {
+        $sb = New-SandboxEnv 'glass_set'
+        $pack = New-TestBundle (Join-Path $sb.Root 'bundle')
+        Write-Utf8File (Join-Path $sb.StateDir 'config.json') '{"backup_saves":false}'
+        $cli = @('--offline','--strict-target','--backup-saves','--skip-process-check','--game-dir',$sb.GameDir,'--workshop-dir',$sb.WsDir,'--profile-dir',$sb.ProfDir,'--state-dir',$sb.StateDir)
+        $batch = $cli + @('--bundle-dir',$pack.Dir,'--install-set')
+        $eco = Join-Path $sb.GameDir 'VERSION.dll'
+        foreach ($ids in 'all','mod_economy,all','mod_economy,','mod_economy,,fast_load','mod_economy,unknown','mod_economy,MOD_ECONOMY','mod_installer') {
+            $r = Invoke-BatCli $script:BatPath ($batch + $ids)
+            Assert-True ($r.ExitCode -eq 2 -and -not [IO.File]::Exists($eco)) $r.Combined
+        }
+        $r = Invoke-BatCli $script:BatPath ($cli + @('--source','github','--install-set','mod_economy,fast_load'))
+        Assert-True ($r.ExitCode -ne 0 -and $r.StdOut.Contains('[mod_economy]') -and -not $r.StdOut.Contains('[fast_load]')) $r.Combined
+        $r = Invoke-BatCli $script:BatPath ($batch + @('g350d_pack,mod_economy','--dry-run'))
+        Assert-True ($r.ExitCode -eq 0 -and -not [IO.File]::Exists($eco) -and -not [IO.Directory]::Exists((Join-Path $sb.ProfDir 'mods'))) $r.Combined
+        Write-Utf8File (Join-Path $pack.Dir 'GameFolder/WinPixEventRuntime.dll') 'tampered'
+        $r = Invoke-BatCli $script:BatPath ($batch + 'mod_economy,fast_load')
+        Assert-True ($r.ExitCode -ne 0 -and $r.StdOut.Contains('[fast_load]') -and -not [IO.File]::Exists($eco)) $r.Combined
+        Assert-Equal 0 @(Get-BackupList $sb.StateDir).Count 'No writes before successful preflight'
+        $r = Invoke-BatCli $script:BatPath ($batch + 'mod_economy')
+        Assert-True ($r.ExitCode -eq 0 -and [IO.File]::Exists($eco)) $r.Combined
+        $r = Invoke-BatCli $script:BatPath ($cli + @('--bundle-dir',$pack.Dir,'--snapshot'))
+        Assert-Equal 0 $r.ExitCode $r.Combined
+        $s = ConvertFrom-Json -InputObject $r.StdOut
+        Assert-True ($s.backups -is [array] -and $s.backups.Count -eq 1 -and $s.backups[0].includesSaves -and $s.backups[0].files -eq 2 -and $s.backupSaves) 'backup override'
+        Assert-True ($s.mods[0].installed -and $s.mods[0].status -eq 'InstalledUpToDate' -and $s.mods[0].current -eq 'v1.3.0') 'installed evaluation'
+        $r = Invoke-BatCli $script:BatPath ($batch + 'character_skins,dirt_radio') -HostExe (Join-Path $sb.Root 'Console.exe')
+        Assert-True ($r.ExitCode -eq 0 -and $r.StdOut -match '(?s)\[character_skins\].*\[dirt_radio\]' -and -not $r.StdOut.Contains('[mod_economy]')) $r.Combined
+        Assert-Equal 3 @(Get-BackupList $sb.StateDir).Count 'Exactly the selected mods'
+    }
+
+    Run-TestCase 'Glass: strict target blocks unknown, unmounted, wrong AppID, pending switch and missing data.pack even with force' {
+        $sb = New-SandboxEnv 'glass_strict'
+        $pack = New-TestBundle (Join-Path $sb.Root 'bundle')
+        $acf = Join-Path $sb.SteamApps 'appmanifest_5275590.acf'
+        $cli = @('--bundle-dir',$pack.Dir,'--offline','--strict-target','--force-branch','--skip-process-check','--game-dir',$sb.GameDir,'--workshop-dir',$sb.WsDir,'--profile-dir',$sb.ProfDir,'--state-dir',$sb.StateDir)
+        $valid = [IO.File]::ReadAllText($acf)
+        foreach ($mode in 'unknown','unmounted','wrongApp','pending','otherFolder','noData') {
+            $manifest = switch ($mode) {
+                'unknown'   { '' }
+                'unmounted' { $valid.Replace('MountedConfig','NotMounted') }
+                'wrongApp'  { $valid.Replace('5275590','1234') }
+                'otherFolder' { $valid.Replace('Dirt Town','Old copy') }
+                'pending'   { ([regex]'staging5').Replace($valid,'staging4',1) }
+                'noData'    { [IO.File]::Delete((Join-Path $sb.GameDir 'data.pack')); $valid }
+            }
+            Write-Utf8File $acf $manifest
+            $r = Invoke-BatCli $script:BatPath ($cli + '--snapshot')
+            Assert-Equal 0 $r.ExitCode $r.Combined
+            $s = ConvertFrom-Json -InputObject $r.StdOut
+            Assert-Equal ($mode -eq 'noData') $s.branchOk $mode
+            Assert-Equal ($mode -eq 'pending') $s.pendingSwitch $mode
+            $cmd = if ($mode -eq 'noData') { @('--install-set','g350d_pack,mod_economy') } else { @('--install','mod_economy') }
+            $r = Invoke-BatCli $script:BatPath ($cli + $cmd)
+            Assert-True ($r.ExitCode -eq 1 -and $r.StdOut.Contains('--strict-target')) $r.Combined
+            Assert-Equal 0 @(Get-BackupList $sb.StateDir).Count $mode
+        }
+    }
+
+    Run-TestCase 'Glass: stale cleanup approval cannot cover a newly installed loader' {
+        $sb = New-SandboxEnv 'guard_changes'
+        $pack = New-TestBundle (Join-Path $sb.Root 'pack')
+        $base = @('--game-dir',$sb.GameDir,'--workshop-dir',$sb.WsDir,'--profile-dir',$sb.ProfDir,'--state-dir',$sb.StateDir,'--offline','--skip-process-check','--lang','en','--bundle-dir',$pack.Dir)
+        $r = Invoke-BatCli $script:BatPath ($base+@('--install-set','mod_economy'))
+        Assert-Equal 0 $r.ExitCode $r.Combined
+        $s = ConvertFrom-Json -InputObject (Invoke-BatCli $script:BatPath ($base+'--snapshot')).StdOut
+        Assert-True ($s.stateToken -match '^[a-f0-9]{64}$' -and $s.saveFiles -eq 2) 'Snapshot token and save inventory'
+        $clean = $base + @('--repair-clean','--expect-state',$s.stateToken)
+        $dry = Invoke-BatCli $script:BatPath ($clean+'--dry-run')
+        Assert-True ($dry.ExitCode -eq 0 -and $dry.StdOut.Contains('VERSION.dll')) 'Initial preview'
+        Write-Utf8File (Join-Path $sb.GameDir 'WinPixEventRuntime.dll') 'other session dirttown_fast_load.log'
+        $r = Invoke-BatCli $script:BatPath $clean
+        Assert-True ($r.ExitCode -eq 1 -and $r.StdOut.Contains('Stale plan')) $r.Combined
+        Assert-True ([IO.File]::Exists((Join-Path $sb.GameDir 'VERSION.dll')) -and [IO.File]::Exists((Join-Path $sb.GameDir 'WinPixEventRuntime.dll'))) 'No unapproved change'
+        Assert-Equal 1 @(Get-BackupList $sb.StateDir).Count 'No new backup from rejected operation'
+    }
+    Run-TestCase 'Glass: native target requires a player account, not its parent; adjacent Steam copies are not mounted' {
+        $sb = New-SandboxEnv 'guard_paths'
+        $pack = New-TestBundle (Join-Path $sb.Root 'pack')
+        $badProfile = Split-Path -Parent $sb.ProfDir
+        $otherGame = Join-Path (Split-Path -Parent $sb.GameDir) 'Dirt Town (previous)'
+        Write-Utf8File (Join-Path $otherGame 'dirttown.exe') 'OLD_COPY'
+        Write-Utf8File (Join-Path $otherGame 'data.pack') 'OLD_DATA'
+        $base = @('--game-dir',$otherGame,'--workshop-dir',$sb.WsDir,'--profile-dir',$badProfile,'--state-dir',$sb.StateDir,'--offline','--skip-process-check','--lang','en','--bundle-dir',$pack.Dir)
+        $s = ConvertFrom-Json -InputObject (Invoke-BatCli $script:BatPath ($base+'--snapshot')).StdOut
+        Assert-True (!$s.branchOk -and !$s.gameMatchesManifest -and !$s.profileValid -and $s.saveFiles -eq 0) 'Sibling directory and wrong profile rejected'
+        foreach ($id in 'mod_economy','g350d_pack') {
+            $r = Invoke-BatCli $script:BatPath ($base+@('--strict-target','--no-save-backup','--install-set',$id))
+            Assert-True ($r.ExitCode -eq 1 -and $r.StdOut.Contains('--strict-target')) $r.Combined
+        }
+        Assert-True (!(Test-Path (Join-Path $badProfile 'mods')) -and !(Test-Path (Join-Path $otherGame 'VERSION.dll'))) 'Nothing installed'
+    }
+
+    Run-TestCase 'Glass: concurrent writer fails closed, snapshot still runs' {
+        $sb = New-SandboxEnv 'glass_mutex'
+        $cli = @('--offline','--lang','en','--game-dir',$sb.GameDir,'--workshop-dir',$sb.WsDir,'--profile-dir',$sb.ProfDir,'--state-dir',$sb.StateDir)
+        $mutex = [Threading.Mutex]::new($false, 'Local\DirtTownModInstaller.5275590.Writer')
+        $held = $false
+        try {
+            $held = $mutex.WaitOne(0)
+            Assert-True $held 'Another writer is active'
+            $r = Invoke-BatCli $script:BatPath ($cli + @('--install','mod_economy'))
+            Assert-True ($r.ExitCode -eq 1 -and $r.StdOut.Contains('busy')) $r.Combined
+            $r = Invoke-BatCli $script:BatPath ($cli + '--snapshot')
+            Assert-Equal 0 $r.ExitCode $r.Combined
+        } finally {
+            if ($held) { $mutex.ReleaseMutex() }
+            $mutex.Dispose()
+        }
     }
 } finally {
     $safeRoot = [IO.Path]::GetFullPath($script:SandboxRoot)
